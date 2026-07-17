@@ -2,10 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Heart, MapPin, Clock, Calendar, Award, Bell, Settings, LogOut, TrendingUp, MessageCircle, X, User, Mail, Phone, MapPinned, Edit, CreditCard, Plus, Home, Activity, User as UserIcon, Building2, Navigation, Star } from 'lucide-react';
 import { mockBloodRequests, mockBloodBanks, calculateDistance, calculateETA } from '../utils/mockData';
-import { AIChatBot } from './AIChatBot';
 import { DonationCertificate } from './DonationCertificate';
-import { DonorIDCard } from './DonorIDCard';
-import { NearbyBloodBanksModal } from './NearbyBloodBanksModal';
 import { useDeviceType, platformStyles } from '../utils/deviceDetection';
 import { DeviceIndicator } from './DeviceIndicator';
 import { PlatformCard, PlatformStatusCard } from './PlatformAwareDashboard';
@@ -15,9 +12,7 @@ export function DonorDashboard() {
   const styles = platformStyles[deviceType];
   
   const [availability, setAvailability] = useState(true);
-  const [isChatOpen, setIsChatOpen] = useState(false);
   const [isCertificateOpen, setIsCertificateOpen] = useState(false);
-  const [isDonorIDOpen, setIsDonorIDOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showAllRequests, setShowAllRequests] = useState(false);
@@ -26,7 +21,6 @@ export function DonorDashboard() {
   const [showNotificationSettings, setShowNotificationSettings] = useState(false);
   const [showAddDonation, setShowAddDonation] = useState(false);
   const [activeTab, setActiveTab] = useState<'home' | 'requests' | 'history' | 'profile'>('home');
-  const [showBloodBanks, setShowBloodBanks] = useState(false);
 
   // Mock donor data
   const donorProfile = {
@@ -115,26 +109,11 @@ export function DonorDashboard() {
                 <div className="text-sm text-gray-600">Donor ID</div>
                 <div className="font-mono text-xs text-gray-500">{donorProfile.id}</div>
               </div>
-              <button
-                onClick={() => setIsDonorIDOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors border border-white/30"
-                title="View Donor ID Card"
-              >
-                <CreditCard className="w-5 h-5" />
-                <span className="text-sm font-semibold">View ID Card</span>
-              </button>
             </div>
           </div>
 
           {/* Mobile Actions Row */}
           <div className="md:hidden mt-3 flex items-center justify-between">
-            <button
-              onClick={() => setIsDonorIDOpen(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors text-sm"
-            >
-              <CreditCard className="w-4 h-4" />
-              <span className="font-semibold">ID Card</span>
-            </button>
             <div className="text-right">
               <div className="text-xs text-red-100">Donor ID</div>
               <div className="font-mono text-xs">{donorProfile.id.slice(-8)}</div>
@@ -547,19 +526,6 @@ export function DonorDashboard() {
         </div>
       </div>
 
-      {/* Floating Chat Button */}
-      {!isChatOpen && (
-        <button
-          onClick={() => setIsChatOpen(true)}
-          className="fixed bottom-4 right-4 bg-gradient-to-r from-red-500 to-pink-500 text-white p-4 rounded-full shadow-2xl hover:from-red-600 hover:to-pink-600 transition-all hover:scale-110 z-50"
-        >
-          <MessageCircle className="w-6 h-6" />
-        </button>
-      )}
-
-      {/* AI Chatbot */}
-      <AIChatBot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
-
       {/* Donation Certificate */}
       <DonationCertificate
         isOpen={isCertificateOpen}
@@ -568,24 +534,6 @@ export function DonorDashboard() {
         donationCount={donationHistory.length}
         bloodType={donorProfile.bloodType}
         lastDonationDate={donorProfile.lastDonation}
-      />
-
-      {/* Donor ID Card */}
-      <DonorIDCard
-        isOpen={isDonorIDOpen}
-        onClose={() => setIsDonorIDOpen(false)}
-        donorData={{
-          id: donorProfile.id,
-          name: donorProfile.name,
-          bloodType: donorProfile.bloodType,
-          donationCount: donationHistory.length,
-          firstDonationDate: donorProfile.firstDonation,
-          lastDonationDate: donationHistory[0]?.date || donorProfile.lastDonation,
-          address: donorProfile.address,
-          phone: donorProfile.phone,
-          emergencyContact: donorProfile.emergencyContact,
-          isFirstTimeDonor: donationHistory.length === 0,
-        }}
       />
 
       {/* All Requests Modal */}
@@ -1014,15 +962,6 @@ export function DonorDashboard() {
         </div>
       )}
 
-      {/* Nearby Blood Banks Modal */}
-      {showBloodBanks && (
-        <NearbyBloodBanksModal
-          isOpen={showBloodBanks}
-          onClose={() => setShowBloodBanks(false)}
-          donorLocation={{ lat: 13.7565, lng: 121.0583 }}
-          donorBloodType={donorProfile.bloodType as any}
-        />
-      )}
     </div>
   );
 }

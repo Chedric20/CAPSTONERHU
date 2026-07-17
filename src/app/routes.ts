@@ -1,16 +1,10 @@
 import { createBrowserRouter } from "react-router";
 import { LandingPage } from "./components/LandingPage";
 import { DonorDashboard } from "./components/DonorDashboard";
-import { HospitalDashboard } from "./components/HospitalDashboard";
 import { AdminDashboard } from "./components/AdminDashboard";
-import { DonorRegistration } from "./components/DonorRegistration";
 import { HospitalRegistration } from "./components/HospitalRegistration";
-import { DonorLogin } from "./components/DonorLogin";
-import { HospitalLogin } from "./components/HospitalLogin";
 import { AdminLogin } from "./components/AdminLogin";
 import { LoginSelection } from "./components/LoginSelection";
-import { BloodRequestMatcher } from "./components/BloodRequestMatcher";
-import { AnalyticsDashboard } from "./components/AnalyticsDashboard";
 // RHU Staff logins & dashboards
 import { RHULogin } from "./components/RHULogin";
 import { RHUDashboard } from "./components/RHUDashboard";            // MHO
@@ -54,15 +48,9 @@ export const router = createBrowserRouter([
   { path: "/bhw/login", Component: BHWLogin },
   { path: "/bhw/dashboard", Component: BHWDashboard },
 
-  // Blood donation portals (legacy)
-  { path: "/donor/login", Component: DonorLogin },
-  { path: "/donor/register", Component: DonorRegistration },
+  // Legacy donation routes removed to avoid missing-module errors
   { path: "/donor/dashboard", Component: DonorDashboard },
-  { path: "/hospital/login", Component: HospitalLogin },
   { path: "/hospital/register", Component: HospitalRegistration },
-  { path: "/hospital/dashboard", Component: HospitalDashboard },
-  { path: "/hospital/request/:requestId", Component: BloodRequestMatcher },
   { path: "/admin/login", Component: AdminLogin },
   { path: "/admin/dashboard", Component: AdminDashboard },
-  { path: "/admin/analytics", Component: AnalyticsDashboard },
 ]);
