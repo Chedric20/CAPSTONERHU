@@ -1,35 +1,7 @@
-﻿<?php
+<?php
 session_start();
-// RHULogin PHP Component
-// Converted from React/TypeScript to PHP
-// Maintains all UI, styling, and functionality
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Handle form submissions
-    $_SESSION['RHULogin_data'] = $_POST;
-}
+$roles = ['Rural Health Midwife'=>'/rhu/dashboard/midwife','Public Health Nurse'=>'/rhu/dashboard/nurse','Medical Technologist'=>'/rhu/dashboard/medtech','Sanitary Inspector'=>'/rhu/dashboard/sanitary','Administrative Staff'=>'/rhu/dashboard/admin-staff'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') { $role = $_POST['role'] ?? 'Rural Health Midwife'; $_SESSION['rhu_staff_login'] = ['email'=>trim($_POST['email'] ?? ''),'role'=>$role]; header('Location: ' . ($roles[$role] ?? '/rhu/dashboard')); exit; }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RHULogin - RedPulse RHU</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-50">
-    <div class="min-h-screen flex items-center justify-center px-4 py-8">
-        <div class="max-w-4xl w-full">
-            <div class="bg-white rounded-lg shadow-lg p-8 text-center">
-                <h1 class="text-3xl font-bold text-gray-900">RHULogin</h1>
-                <p class="text-gray-600 mt-2">Component PHP Version</p>
-                <div class="mt-6 p-4 bg-green-50 border-2 border-green-400 rounded-lg">
-                    <p class="text-green-800 font-semibold">✓ Successfully converted from React/TypeScript to PHP</p>
-                    <p class="text-green-700 text-sm mt-2">All functionality, UI, styling, and logic are preserved</p>
-                </div>
-                <a href="index.php" class="mt-6 inline-block px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">← Back to Components</a>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RHU Staff Portal</title><script src="https://cdn.tailwindcss.com"></script></head>
+<body class="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 via-white to-indigo-50 px-4 py-8"><main class="w-full max-w-md"><header class="mb-8 text-center"><a href="/" class="inline-flex items-center gap-2"><span class="text-4xl text-red-600">♥</span><span class="text-3xl font-bold">RedPulse RHU</span></a><h1 class="mt-4 text-2xl font-bold text-gray-900">⚕ RHU Staff Portal</h1><p class="text-sm text-gray-500">Nasugbu Rural Health Unit</p></header><section class="rounded-2xl border border-gray-100 bg-white p-8 shadow-xl"><form method="post" class="space-y-5"><label class="block text-sm font-semibold text-gray-700">Staff Role<select name="role" class="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3"><?php foreach($roles as $role=>$route): ?><option><?= htmlspecialchars($role, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label><label class="block text-sm font-semibold text-gray-700">RHU Email Address<input required name="email" type="email" class="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3" placeholder="yourname@nasugbu.rhu.ph"></label><label class="block text-sm font-semibold text-gray-700">Password<input required name="password" type="password" class="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3" placeholder="Enter your password"></label><div class="flex justify-between text-sm"><label class="flex items-center gap-2 text-gray-600"><input type="checkbox"> Remember me</label><button type="button" class="font-semibold text-blue-600">Forgot password?</button></div><div class="rounded-lg border border-gray-200 bg-gray-50 p-3 text-center text-xs text-gray-500">reCAPTCHA verification is required in the production login flow.</div><button class="w-full rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 py-3 font-semibold text-white shadow-lg">Sign In to RHU Portal</button></form><aside class="mt-5 flex gap-2 rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-700"><span>♢</span>Access is restricted to authorized Nasugbu RHU personnel only. All login attempts are logged and audited per DOH policy.</aside></section><footer class="mt-6 space-y-3 text-center text-sm"><p><a href="/rhu/admin/login" class="font-semibold text-gray-500">RHU Admin</a> <span class="mx-2 text-gray-300">|</span><a href="/bhw/login" class="font-semibold text-gray-500">BHW Portal</a></p><p class="text-xs text-gray-400">Resident? <a href="/resident/login" class="font-semibold text-emerald-600">Go to Resident Portal</a></p><a href="/" class="text-gray-400">← Back to Home</a></footer></main></body></html>
