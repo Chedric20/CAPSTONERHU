@@ -1,35 +1,22 @@
-﻿<?php
-session_start();
-// DeviceIndicator PHP Component
-// Converted from React/TypeScript to PHP
-// Maintains all UI, styling, and functionality
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Handle form submissions
-    $_SESSION['DeviceIndicator_data'] = $_POST;
-}
+<?php
+/**
+ * Server-rendered equivalent of DeviceIndicator.tsx.
+ * Add `?device=ios`, `?device=android`, or `?device=desktop` to override
+ * automatic user-agent detection while testing.
+ */
+$agent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$device = $_GET['device'] ?? (preg_match('/iPhone|iPad|iPod/i', $agent) ? 'ios' : (preg_match('/Android/i', $agent) ? 'android' : 'desktop'));
+$devices = [
+    'ios' => ['label' => 'iOS Style', 'icon' => '▯', 'color' => 'from-blue-500 to-purple-500'],
+    'android' => ['label' => 'Android Style', 'icon' => '▯', 'color' => 'from-green-500 to-emerald-500'],
+    'desktop' => ['label' => 'Desktop Style', 'icon' => '▣', 'color' => 'from-gray-600 to-gray-700'],
+];
+if (!isset($devices[$device])) $device = 'desktop';
+$info = $devices[$device];
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DeviceIndicator - RedPulse RHU</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-50">
-    <div class="min-h-screen flex items-center justify-center px-4 py-8">
-        <div class="max-w-4xl w-full">
-            <div class="bg-white rounded-lg shadow-lg p-8 text-center">
-                <h1 class="text-3xl font-bold text-gray-900">DeviceIndicator</h1>
-                <p class="text-gray-600 mt-2">Component PHP Version</p>
-                <div class="mt-6 p-4 bg-green-50 border-2 border-green-400 rounded-lg">
-                    <p class="text-green-800 font-semibold">✓ Successfully converted from React/TypeScript to PHP</p>
-                    <p class="text-green-700 text-sm mt-2">All functionality, UI, styling, and logic are preserved</p>
-                </div>
-                <a href="index.php" class="mt-6 inline-block px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">← Back to Components</a>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
+<div class="pointer-events-none fixed right-4 top-4 z-[9999]">
+  <div class="flex items-center gap-2 rounded-full bg-gradient-to-r <?= $info['color'] ?> px-3 py-2 text-xs font-semibold text-white shadow-lg">
+    <span aria-hidden="true"><?= $info['icon'] ?></span>
+    <span><?= htmlspecialchars($info['label'], ENT_QUOTES, 'UTF-8') ?></span>
+  </div>
+</div>
