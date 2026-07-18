@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { Shield, ArrowLeft, Heart, Stethoscope, UserCheck, Users, User } from 'lucide-react';
 
 export function LoginSelection() {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Shield, Users, Settings, BarChart3, LogOut, Bell, Home,
   Activity, FileText, Database, Lock, UserCheck, AlertTriangle,

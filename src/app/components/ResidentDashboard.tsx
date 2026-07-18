@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Heart, User, Calendar, FileText, Bell, LogOut, Home, Activity,
   ChevronRight, MapPin, Phone, Clock, AlertTriangle, CheckCircle,

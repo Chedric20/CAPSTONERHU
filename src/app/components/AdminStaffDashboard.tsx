@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText, Home, LogOut, Plus, Eye, Download, Printer,
   Calendar, Users, ClipboardList, BarChart3, CheckCircle,

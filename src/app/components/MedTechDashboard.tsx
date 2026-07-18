@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from 'react-router-dom';
 import {
   FlaskConical, Home, LogOut, Plus, Eye,
   AlertTriangle, Calendar, ClipboardList, Activity,
