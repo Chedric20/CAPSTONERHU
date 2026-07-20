@@ -16,6 +16,23 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Get resident by email
+router.get('/email/:email', async (req, res) => {
+  try {
+    const [resident] = await pool.query(
+      'SELECT * FROM residents WHERE email = ? LIMIT 1',
+      [req.params.email]
+    );
+    if (resident.length === 0) {
+      return res.status(404).json({ error: 'Resident not found' });
+    }
+    res.json(resident[0]);
+  } catch (error) {
+    console.error('Error fetching resident by email:', error);
+    res.status(500).json({ error: 'Failed to fetch resident by email' });
+  }
+});
+
 // Get resident by ID
 router.get('/:id', async (req, res) => {
   try {
@@ -30,6 +47,32 @@ router.get('/:id', async (req, res) => {
   } catch (error) {
     console.error('Error fetching resident:', error);
     res.status(500).json({ error: 'Failed to fetch resident' });
+  }
+});
+
+// Search residents by query
+router.get('/search', async (req, res) => {
+  try {
+    const q = (req.query.q || '').toString().trim();
+    if (!q) {
+      return res.json([]);
+    }
+
+    const wildcard = `%${q}%`;
+    const [residents] = await pool.query(
+      `SELECT * FROM residents WHERE
+         first_name LIKE ? OR
+         last_name LIKE ? OR
+         email LIKE ? OR
+         barangay LIKE ?
+       LIMIT 50`,
+      [wildcard, wildcard, wildcard, wildcard]
+    );
+
+    res.json(residents);
+  } catch (error) {
+    console.error('Error searching residents:', error);
+    res.status(500).json({ error: 'Failed to search residents' });
   }
 });
 

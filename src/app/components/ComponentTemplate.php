@@ -1,5 +1,5 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 // This is a template PHP component file
 // Converted from React/TypeScript to PHP while maintaining all functionality
 // All UI elements, styling (Tailwind CSS), and logic are preserved

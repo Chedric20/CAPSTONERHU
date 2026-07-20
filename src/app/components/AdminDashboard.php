@@ -1,5 +1,5 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 function esc($value): string
 {
@@ -22,6 +22,7 @@ function iconSvg(string $name, string $class = 'w-5 h-5'): string
     return $icons[$name] ?? '';
 }
 
+// default mock data (used when DB is not available)
 $mockDonors = [
     ['availability' => true],
     ['availability' => true],
@@ -52,36 +53,10 @@ $mockDonorClusters = [
             'Verified contact information',
         ],
     ],
-    [
-        'cluster' => 'moderate',
-        'count' => 2,
-        'avgResponseTime' => 21.5,
-        'avgResponseRate' => 71,
-        'characteristics' => [
-            'Moderate donation history (3-6 donations)',
-            'Response time 15-30 minutes',
-            'Occasional availability issues',
-            'Verified profiles',
-        ],
-    ],
-    [
-        'cluster' => 'new',
-        'count' => 1,
-        'avgResponseTime' => 15,
-        'avgResponseRate' => 100,
-        'characteristics' => [
-            'New donors (1-2 donations)',
-            'Limited historical data',
-            'High initial engagement',
-            'Potential for reliable cluster',
-        ],
-    ],
 ];
 
 $pendingVerifications = [
     ['id' => 1, 'name' => 'Sofia Lim', 'type' => 'Donor', 'bloodType' => 'AB+', 'date' => '2026-03-20', 'status' => 'pending'],
-    ['id' => 2, 'name' => 'Carlos Rivera', 'type' => 'Donor', 'bloodType' => 'O+', 'date' => '2026-03-19', 'status' => 'pending'],
-    ['id' => 3, 'name' => 'St. Patrick Medical Center', 'type' => 'Hospital', 'location' => 'Quezon City', 'date' => '2026-03-18', 'status' => 'pending'],
 ];
 
 $stats = [
@@ -92,6 +67,55 @@ $stats = [
     'fulfilledToday' => 8,
     'avgResponseTime' => 12,
 ];
+
+// Attempt to load real data from DB if available
+@include_once __DIR__ . '/db.php';
+if (isset($pdo) && $pdo) {
+    try {
+        // totals
+        $stats['totalDonors'] = (int) $pdo->query('SELECT COUNT(*) FROM donors')->fetchColumn();
+        $stats['activeDonors'] = (int) $pdo->query('SELECT COUNT(*) FROM donors WHERE is_eligible = 1')->fetchColumn();
+        $stats['totalHospitals'] = (int) $pdo->query('SELECT COUNT(*) FROM blood_banks')->fetchColumn();
+        $stats['activeRequests'] = (int) $pdo->query("SELECT COUNT(*) FROM blood_requests WHERE request_status IN ('Pending','Matched')")->fetchColumn();
+
+        // critical requests
+        $criticalCount = (int) $pdo->query("SELECT COUNT(*) FROM blood_requests WHERE urgency_level = 'Critical'")->fetchColumn();
+
+        // donor clusters (simple aggregation)
+        $clusters = [];
+        $stmt = $pdo->query("SELECT donor_classification AS cluster, COUNT(*) AS cnt, AVG(COALESCE(donation_response_probability,0)) AS avgProb FROM donors GROUP BY donor_classification");
+        while ($row = $stmt->fetch()) {
+            $clusters[] = [
+                'cluster' => $row['cluster'] ?: 'unknown',
+                'count' => (int) $row['cnt'],
+                'avgResponseTime' => null,
+                'avgResponseRate' => (int) round(($row['avgProb'] ?? 0) * 100),
+                'characteristics' => [],
+            ];
+        }
+        if (!empty($clusters)) {
+            $mockDonorClusters = $clusters;
+        }
+
+        // pending verifications: users not active
+        $pending = [];
+        $stmt = $pdo->query("SELECT id, first_name, last_name, email, created_at FROM users WHERE is_active = 0 ORDER BY created_at DESC LIMIT 10");
+        while ($u = $stmt->fetch()) {
+            $pending[] = ['id' => $u['id'], 'name' => trim($u['first_name'] . ' ' . $u['last_name']), 'type' => 'User', 'email' => $u['email'], 'date' => $u['created_at'], 'status' => 'pending'];
+        }
+        if (!empty($pending)) {
+            $pendingVerifications = $pending;
+        }
+
+        // Use critical count in the display by replacing mock calculation
+        $mockBloodRequests = array_fill(0, $criticalCount, ['status' => 'matching', 'urgency' => 'critical']);
+        $stats['activeRequests'] = max(0, $stats['activeRequests']);
+
+    } catch (PDOException $e) {
+        error_log('AdminDashboard DB: ' . $e->getMessage());
+        // leave mock data intact on error
+    }
+}
 
 $_SESSION['AdminDashboard_flash'] ??= null;
 
@@ -218,7 +242,7 @@ $panel = $_GET['panel'] ?? '';
                                 <span class="text-purple-600"><?php echo iconSvg('users', 'w-6 h-6'); ?></span>
                                 Donor Behavioral Clustering (K-Means)
                             </h2>
-                            <a href="/admin/analytics" class="text-sm text-purple-600 hover:text-purple-700 font-semibold">View Analytics →</a>
+                            <a href="<?= $base ?? '/CAPSTONERHU' ?>/admin/analytics" class="text-sm text-purple-600 hover:text-purple-700 font-semibold">View Analytics →</a>
                         </div>
 
                         <div class="space-y-4">
@@ -243,7 +267,7 @@ $panel = $_GET['panel'] ?? '';
                                         </div>
                                         <div>
                                             <div class="text-xs text-gray-600 mb-1">Cluster Size</div>
-                                            <div class="font-semibold"><?php echo esc($cluster['count']); ?> donors (<?php echo esc((int) round($cluster['count'] / $stats['totalDonors'] * 100)); ?>%)</div>
+                                            <div class="font-semibold"><?php echo esc($cluster['count']); ?> donors (<?php echo esc($stats['totalDonors'] ? (int) round($cluster['count'] / $stats['totalDonors'] * 100) : 0); ?>%)</div>
                                         </div>
                                     </div>
 
@@ -330,7 +354,7 @@ $panel = $_GET['panel'] ?? '';
                                 <input type="hidden" name="panel" value="settings">
                                 <button type="submit" class="w-full py-2 px-4 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">System Settings</button>
                             </form>
-                            <a href="/admin/analytics" class="block w-full py-2 px-4 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-center">Advanced Analytics</a>
+                            <a href="<?= $base ?? '/CAPSTONERHU' ?>/admin/analytics" class="block w-full py-2 px-4 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-center">Advanced Analytics</a>
                         </div>
                     </article>
 

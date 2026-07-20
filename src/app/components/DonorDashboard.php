@@ -1,5 +1,5 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 // DonorDashboard PHP Component
 // Converted from React/TypeScript to PHP
 // Maintains all UI, styling, and functionality

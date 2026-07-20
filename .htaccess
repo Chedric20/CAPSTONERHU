@@ -1,3 +1,13 @@
+RewriteEngine On
+RewriteBase /CAPSTONERHU/
+
+# If request targets an existing file or directory, serve it directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Route all other requests to the PHP components index so SPA-style paths work
+RewriteRule ^(.*)$ src/app/components/index.php [L,QSA]
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /CAPSTONERHU/

@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 function e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 }
@@ -124,8 +124,8 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
             </div>
           </div>
           <div class="flex gap-2">
-            <a href="/resident/login" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700">Sign In</a>
-            <a href="/resident/login" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Register</a>
+            <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700">Sign In</a>
+            <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Register</a>
           </div>
         </header>
         <?php if ($flash): ?>
@@ -141,8 +141,8 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
           </h1>
           <p class="mt-3 text-sm leading-relaxed text-emerald-100">Free health services, records, certificates and community programs for all residents of <?= e($rhu['municipality']) ?>.</p>
           <div class="mt-6 flex gap-3">
-            <a href="/resident/login" class="flex-1 rounded-xl bg-white py-3 text-center text-sm font-bold text-emerald-700">Access My Records</a>
-            <a href="/resident/login" class="flex-1 rounded-xl border border-white/30 bg-white/15 py-3 text-center text-sm font-semibold">Register Free</a>
+            <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="flex-1 rounded-xl bg-white py-3 text-center text-sm font-bold text-emerald-700">Access My Records</a>
+            <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="flex-1 rounded-xl border border-white/30 bg-white/15 py-3 text-center text-sm font-semibold">Register Free</a>
           </div>
         </section>
         <section class="grid grid-cols-3 gap-2 bg-gray-900 px-5 py-4 text-center text-white">
@@ -198,7 +198,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
         <section class="mx-4 mt-7 rounded-2xl bg-emerald-600 p-5 text-center text-white">
           <p class="text-lg font-black">Register as a Resident</p>
           <p class="mt-1 text-sm text-emerald-100">Access your health records, immunization card & certificates anytime.</p>
-          <a href="/resident/login" class="mt-4 inline-block rounded-xl bg-white px-6 py-2.5 text-sm font-bold text-emerald-700">Create Free Account</a>
+          <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="mt-4 inline-block rounded-xl bg-white px-6 py-2.5 text-sm font-bold text-emerald-700">Create Free Account</a>
         </section>
         <?php elseif ($tab === 'services'): ?>
         <section class="px-4 pt-5">
@@ -211,7 +211,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
           <div class="mt-5 rounded-2xl bg-emerald-600 p-4 text-center text-white">
             <b>Access All Services</b>
             <p class="mt-1 text-xs text-emerald-100">Register your account to track health records online.</p>
-            <a class="mt-3 inline-block rounded-xl bg-white px-5 py-2 text-sm font-bold text-emerald-700" href="/resident/login">Register Free</a>
+            <a class="mt-3 inline-block rounded-xl bg-white px-5 py-2 text-sm font-bold text-emerald-700" href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login">Register Free</a>
           </div>
         </section>
         <?php elseif ($tab === 'events'): ?>
@@ -301,8 +301,8 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
               <a href="#services" class="text-sm text-gray-600">Services</a>
               <a href="#events" class="text-sm text-gray-600">Events</a>
               <a href="#contact" class="text-sm text-gray-600">Contact</a>
-              <a href="/resident/login" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Sign In</a>
-              <a href="/resident/login" class="rounded-lg border-2 border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700">Register</a>
+              <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Sign In</a>
+              <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-lg border-2 border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700">Register</a>
             </div>
           </div>
         </nav>
@@ -317,7 +317,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
                 <?= e($rhu['name']) ?>
               </b>. Access your health records, immunization card, certificates, and community health programs — all in one place.</p>
               <div class="mt-8 flex gap-4">
-                <a href="/resident/login" class="rounded-xl bg-white px-7 py-3.5 font-bold text-emerald-700">♟ Access My Health Portal</a>
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-xl bg-white px-7 py-3.5 font-bold text-emerald-700">♟ Access My Health Portal</a>
                 <a href="#services" class="rounded-xl border border-white/30 bg-white/15 px-7 py-3.5 font-semibold">Our Services →</a>
               </div>
               <p class="mt-8 text-sm text-emerald-200">✓ Free to register &nbsp;
@@ -331,7 +331,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
                 </p>
                 <?php endforeach;
                 ?>
-                <a class="mt-5 block rounded-xl bg-emerald-500 py-2.5 text-center text-sm font-semibold" href="/resident/login">Register Now — It’s Free</a>
+                <a class="mt-5 block rounded-xl bg-emerald-500 py-2.5 text-center text-sm font-semibold" href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login">Register Now — It’s Free</a>
               </aside>
             </div>
           </section>
@@ -374,7 +374,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
                 <b class="text-lg text-emerald-900">Register as a Resident</b>
                 <p class="text-sm text-emerald-700">Create your health profile to access all services and your records online.</p>
               </div>
-              <a href="/resident/login" class="rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white">Get Started →</a>
+              <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white">Get Started →</a>
             </div>
           </section>
           <section id="events" class="bg-gray-50 py-20">
@@ -431,7 +431,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
               <?php endforeach;
               ?>
             </div>
-            <a href="/resident/login" class="mt-10 inline-block rounded-xl bg-white px-8 py-4 font-bold text-emerald-700">♟ Create My Resident Account</a>
+            <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="mt-10 inline-block rounded-xl bg-white px-8 py-4 font-bold text-emerald-700">♟ Create My Resident Account</a>
           </section>
           <section class="mx-auto max-w-6xl px-6 py-20">
             <div class="mb-10 text-center">
@@ -550,7 +550,7 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
             <div>
               <b class="text-white">Quick Links</b>
               <p class="mt-3 space-y-1 text-sm">
-                <a class="block" href="/resident/login">Resident Portal</a>
+                <a class="block" href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login">Resident Portal</a>
                 <a class="block" href="#services">Our Services</a>
                 <a class="block" href="#events">Health Events</a>
                 <a class="block" href="#contact">Contact Us</a>

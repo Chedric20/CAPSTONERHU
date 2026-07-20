@@ -1,5 +1,6 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
+@include_once __DIR__ . '/db.php';
 
 // Handle form submission
 $showPassword = isset($_POST['toggle_password']) ? ($_SESSION['admin_show_password'] = !($_SESSION['admin_show_password'] ?? false)) : ($_SESSION['admin_show_password'] ?? false);
@@ -12,11 +13,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     if (!$captchaVerified) {
         $error = 'Please complete the reCAPTCHA verification';
     } else {
-        // Mock login - in real app, would validate credentials server-side
-        $_SESSION['admin_logged_in'] = true;
-        $_SESSION['admin_email'] = $email;
-        header('Location: /admin/dashboard');
-        exit;
+        // Attempt real login using users table if DB available
+        if (isset($pdo) && $pdo) {
+            try {
+                $stmt = $pdo->prepare('SELECT u.id, u.email, u.password_hash, u.first_name, u.last_name, r.name AS role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.email = :email LIMIT 1');
+                $stmt->execute(['email' => $email]);
+                $user = $stmt->fetch();
+                if ($user && !empty($user['password_hash']) && password_verify($_POST['password'], $user['password_hash']) && ($user['role_name'] === 'admin')) {
+                    $_SESSION['admin_logged_in'] = true;
+                    $_SESSION['admin_email'] = $user['email'];
+                    $_SESSION['admin_id'] = $user['id'];
+                    header('Location: /CAPSTONERHU/src/app/components/AdminDashboard.php');
+                    exit;
+                }
+                $error = 'Invalid credentials or not an admin.';
+            } catch (PDOException $e) {
+                error_log('AdminLogin DB: ' . $e->getMessage());
+                $error = 'Login service unavailable.';
+            }
+        } else {
+            // fallback to mock login
+            $_SESSION['admin_logged_in'] = true;
+            $_SESSION['admin_email'] = $email;
+            header('Location: /CAPSTONERHU/src/app/components/AdminDashboard.php');
+            exit;
+        }
     }
 }
 

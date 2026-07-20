@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 // BHWLogin Handler
 $showPassword = isset($_POST['toggle_password_bhw']) ? ($_SESSION['bhw_show_password'] = !($_SESSION['bhw_show_password'] ?? false)) : ($_SESSION['bhw_show_password'] ?? false);

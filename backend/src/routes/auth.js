@@ -36,6 +36,16 @@ router.post('/login', async (req, res) => {
       [user.role_id]
     );
 
+    // Fetch resident profile if available for this user
+    let resident = null;
+    if (roles[0].name === 'RESIDENT') {
+      const [residentRows] = await pool.query(
+        'SELECT * FROM residents WHERE email = ? LIMIT 1',
+        [user.email]
+      );
+      resident = residentRows[0] || null;
+    }
+
     // Log the login
     await pool.query(
       'UPDATE users SET last_login = NOW() WHERE id = ?',
@@ -47,6 +57,7 @@ router.post('/login', async (req, res) => {
       username: user.username,
       email: user.email,
       role: roles[0].name,
+      resident,
       message: 'Login successful'
     });
   } catch (error) {
@@ -58,7 +69,17 @@ router.post('/login', async (req, res) => {
 // Register endpoint (basic)
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password, first_name, last_name } = req.body;
+    const {
+      username,
+      email,
+      password,
+      first_name,
+      last_name,
+      contact_number,
+      barangay,
+      date_of_birth,
+      philhealth_id,
+    } = req.body;
 
     if (!username || !email || !password) {
       return res.status(400).json({ error: 'Username, email, and password are required' });
@@ -91,8 +112,28 @@ router.post('/register', async (req, res) => {
       [username, email, password, first_name, last_name, roles[0].id]
     );
 
+    // Create resident profile for the new user
+    const [residentResult] = await pool.query(
+      `INSERT INTO residents
+       (first_name, last_name, middle_name, date_of_birth, gender, contact_number, email, address, barangay, philhealth_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        first_name,
+        last_name,
+        '',
+        date_of_birth || null,
+        'Not specified',
+        contact_number || null,
+        email,
+        'Not provided',
+        barangay || 'Not provided',
+        philhealth_id || null,
+      ]
+    );
+
     res.status(201).json({
       id: result.insertId,
+      residentId: residentResult.insertId,
       message: 'Registration successful'
     });
   } catch (error) {

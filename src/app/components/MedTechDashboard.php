@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 function esc($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 $tabs = ['overview'=>'Overview','rapid'=>'Rapid Tests','referrals'=>'Specimen Referrals','supplies'=>'Test Supplies','reports'=>'Reports'];
 $tab = $_GET['tab'] ?? 'overview'; if (!isset($tabs[$tab])) $tab = 'overview';
