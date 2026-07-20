@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -15,7 +15,7 @@ session_start();
 
             <!-- Header -->
             <div class="text-center mb-10">
-                <a href="/" class="inline-flex items-center justify-center gap-2 mb-5 group">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/" class="inline-flex items-center justify-center gap-2 mb-5 group">
                     <svg class="w-10 h-10 text-red-500 group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                     </svg>
@@ -35,7 +35,7 @@ session_start();
             <div class="grid md:grid-cols-3 gap-4 mb-6">
 
                 <!-- RHU Staff -->
-                <a href="/rhu/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-blue-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/rhu/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-blue-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
                     <div class="flex flex-col items-center text-center">
                         <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-lg">
                             <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -54,7 +54,7 @@ session_start();
                 </a>
 
                 <!-- RHU Admin -->
-                <a href="/rhu/admin/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-purple-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/rhu/admin/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-purple-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
                     <div class="flex flex-col items-center text-center">
                         <div class="w-16 h-16 bg-gradient-to-br from-purple-600 to-slate-800 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-lg">
                             <svg class="w-8 h-8 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -73,7 +73,7 @@ session_start();
                 </a>
 
                 <!-- BHW -->
-                <a href="/bhw/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-green-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/bhw/login" class="group bg-white/5 hover:bg-white/10 border border-white/10 hover:border-green-500/50 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-0.5">
                     <div class="flex flex-col items-center text-center">
                         <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-700 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-lg">
                             <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -94,13 +94,13 @@ session_start();
 
             <!-- Other portals -->
             <div class="flex flex-wrap justify-center gap-3 mb-8">
-                <a href="/donor/login" class="text-sm font-semibold text-red-400 hover:text-red-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/donor/login" class="text-sm font-semibold text-red-400 hover:text-red-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
                     Blood Donors
                 </a>
-                <a href="/hospital/login" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/hospital/login" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
                     Hospital Portal
                 </a>
-                <a href="/admin/login" class="text-sm font-semibold text-gray-400 hover:text-gray-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
+                <a href="<?= $base ?? '/CAPSTONERHU' ?>/admin/login" class="text-sm font-semibold text-gray-400 hover:text-gray-300 transition-colors border border-white/10 px-4 py-2 rounded-lg hover:bg-white/5">
                     System Admin
                 </a>
             </div>
@@ -123,11 +123,11 @@ session_start();
                     </svg>
                     <p class="text-sm text-emerald-300">
                         Are you a resident looking for your health records?
-                        <a href="/resident/login" class="font-bold text-emerald-400 hover:underline">Go to the Resident Portal →</a>
+                        <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/login" class="font-bold text-emerald-400 hover:underline">Go to the Resident Portal →</a>
                     </p>
                 </div>
                 <div>
-                    <a href="/" class="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 font-medium text-sm transition-colors">
+                    <a href="<?= $base ?? '/CAPSTONERHU' ?>/" class="inline-flex items-center gap-2 text-slate-500 hover:text-slate-300 font-medium text-sm transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
                         </svg>

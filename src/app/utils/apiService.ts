@@ -57,8 +57,10 @@ export const authAPI = {
     return user ? JSON.parse(user) : null;
   },
 
-  setAuthToken: (token: string, user: any) => {
-    localStorage.setItem('authToken', token);
+  setAuthToken: (token: string | null, user: any) => {
+    if (token) {
+      localStorage.setItem('authToken', token);
+    }
     localStorage.setItem('user', JSON.stringify(user));
   },
 };
@@ -73,6 +75,9 @@ export const residentsAPI = {
 
   getById: (id: number) =>
     fetchAPI(`/residents/${id}`),
+
+  getByEmail: (email: string) =>
+    fetchAPI(`/residents/email/${encodeURIComponent(email)}`),
 
   create: (residentData: any) =>
     fetchAPI('/residents', {

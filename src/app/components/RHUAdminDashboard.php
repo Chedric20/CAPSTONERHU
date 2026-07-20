@@ -1,5 +1,5 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 function esc($value): string
 {
@@ -58,36 +58,22 @@ $RHU_INFO = [
     'email' => 'rhu1.nasugbu@doh.gov.ph',
 ];
 
+// fallback mock staff data
 $mockRHUStaff = [
     ['id' => 'ST001', 'name' => 'Dr. Maria C. Santos', 'position' => 'Municipal Health Officer', 'specialization' => 'Public Health', 'employmentType' => 'Plantilla', 'licenseNo' => 'MD-2005-12345', 'prcExpiry' => '2026-06-30', 'philhealthAccreditation' => 'Active', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178001001', 'email' => 'mcsantos.mho@nasugbu.gov.ph', 'status' => 'active'],
-    ['id' => 'ST002', 'name' => 'Dr. Joseph T. Ramos', 'position' => 'Rural Health Physician', 'specialization' => 'General Practice', 'employmentType' => 'Plantilla', 'licenseNo' => 'MD-2010-67890', 'prcExpiry' => '2026-06-30', 'philhealthAccreditation' => 'Active', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178002002', 'email' => 'jtramos@nasugbu.gov.ph', 'status' => 'active'],
-    ['id' => 'ST003', 'name' => 'Midwife Rosario Peralta', 'position' => 'Rural Midwife', 'specialization' => 'Midwifery/OB', 'employmentType' => 'Plantilla', 'licenseNo' => 'RM-2008-11111', 'prcExpiry' => '2027-04-30', 'philhealthAccreditation' => 'Active', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178003003', 'email' => 'rperalta@nasugbu.gov.ph', 'status' => 'active'],
-    ['id' => 'ST004', 'name' => 'RN Clara Mendez', 'position' => 'Public Health Nurse I', 'specialization' => 'Public Health Nursing', 'employmentType' => 'Plantilla', 'licenseNo' => 'RN-2015-22222', 'prcExpiry' => '2027-07-31', 'philhealthAccreditation' => 'Active', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178004004', 'email' => 'cmendez@nasugbu.gov.ph', 'status' => 'active'],
-    ['id' => 'ST005', 'name' => 'RN Jose Figueroa', 'position' => 'Public Health Nurse II', 'specialization' => 'Epidemiology', 'employmentType' => 'Contractual', 'licenseNo' => 'RN-2018-33333', 'prcExpiry' => '2026-09-30', 'philhealthAccreditation' => 'Pending', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178005005', 'email' => 'jfigueroa@nasugbu.gov.ph', 'status' => 'active'],
-    ['id' => 'ST006', 'name' => 'Ramon Villareal', 'position' => 'Sanitary Inspector', 'specialization' => 'Environmental Health', 'employmentType' => 'Plantilla', 'licenseNo' => 'SI-2012-44444', 'prcExpiry' => '2027-01-31', 'philhealthAccreditation' => 'N/A', 'schedule' => 'Mon–Fri: 8AM–5PM', 'contactNo' => '09178006006', 'email' => 'rvillareal@nasugbu.gov.ph', 'status' => 'active'],
 ];
 
 $mockBHWs = [
     ['id' => 'BHW001', 'name' => 'Natividad Puno', 'barangay' => 'Halang', 'contactNo' => '09171110001', 'yearsOfService' => 8, 'trainingLevel' => 'Senior BHW', 'activeStatus' => true, 'householdsAssigned' => 62, 'donorsReferred' => 28, 'immunizationCoverage' => 94, 'maternalCases' => 12, 'lastTraining' => '2025-11-15', 'supervisor' => 'Midwife Rosario Peralta', 'responsibilities' => ['Home visits', 'Nutrition monitoring', 'Immunization reminders', 'TB-DOTS support']],
-    ['id' => 'BHW002', 'name' => 'Gloria Cabrera', 'barangay' => 'Mabini', 'contactNo' => '09171110002', 'yearsOfService' => 5, 'trainingLevel' => 'Regular BHW', 'activeStatus' => true, 'householdsAssigned' => 55, 'donorsReferred' => 19, 'immunizationCoverage' => 91, 'maternalCases' => 9, 'lastTraining' => '2025-11-15', 'supervisor' => 'Midwife Rosario Peralta', 'responsibilities' => ['Home visits', 'Family planning counseling', 'PIDSR reporting']],
-    ['id' => 'BHW003', 'name' => 'Marilou Domingo', 'barangay' => 'San Jose', 'contactNo' => '09171110003', 'yearsOfService' => 12, 'trainingLevel' => 'Senior BHW', 'activeStatus' => true, 'householdsAssigned' => 70, 'donorsReferred' => 35, 'immunizationCoverage' => 97, 'maternalCases' => 15, 'lastTraining' => '2026-01-20', 'supervisor' => 'Midwife Rosario Peralta', 'responsibilities' => ['Home visits', 'TB-DOTS support', 'Blood drive coordination', 'Nutrition monitoring']],
-    ['id' => 'BHW004', 'name' => 'Conception Aguila', 'barangay' => 'Kumintang Ilaya', 'contactNo' => '09171110004', 'yearsOfService' => 3, 'trainingLevel' => 'Regular BHW', 'activeStatus' => true, 'householdsAssigned' => 48, 'donorsReferred' => 12, 'immunizationCoverage' => 88, 'maternalCases' => 7, 'lastTraining' => '2025-11-15', 'supervisor' => 'Midwife Rosario Peralta', 'responsibilities' => ['Home visits', 'Nutrition monitoring', 'Immunization reminders']],
-    ['id' => 'BHW005', 'name' => 'Elena Valerio', 'barangay' => 'Poblacion', 'contactNo' => '09171110005', 'yearsOfService' => 6, 'trainingLevel' => 'Regular BHW', 'activeStatus' => true, 'householdsAssigned' => 58, 'donorsReferred' => 22, 'immunizationCoverage' => 90, 'maternalCases' => 11, 'lastTraining' => '2025-11-15', 'supervisor' => 'Midwife Rosario Peralta', 'responsibilities' => ['Home visits', 'Family planning follow-up', 'Sanitation inspections assistance']],
 ];
 
+// fallback admin notifications
 $adminNotifs = [
     ['id' => 1, 'msg' => 'Failed login attempt detected from external IP (203.177.55.12)', 'type' => 'alert', 'time' => '2h ago', 'unread' => true],
-    ['id' => 2, 'msg' => "Dr. Ramos' PRC license expires June 30, 2026. Renewal needed.", 'type' => 'warning', 'time' => '1 day ago', 'unread' => true],
-    ['id' => 3, 'msg' => 'FHSIS May 2026 report successfully submitted to CHD IV-A.', 'type' => 'info', 'time' => '5 days ago', 'unread' => false],
 ];
 
 $systemMetrics = [
     ['month' => 'Jan', 'residents' => 12, 'staff' => 6, 'bhw' => 47, 'consultations' => 288],
-    ['month' => 'Feb', 'residents' => 28, 'staff' => 6, 'bhw' => 47, 'consultations' => 261],
-    ['month' => 'Mar', 'residents' => 45, 'staff' => 6, 'bhw' => 47, 'consultations' => 312],
-    ['month' => 'Apr', 'residents' => 67, 'staff' => 6, 'bhw' => 47, 'consultations' => 295],
-    ['month' => 'May', 'residents' => 89, 'staff' => 6, 'bhw' => 47, 'consultations' => 340],
-    ['month' => 'Jun', 'residents' => 104, 'staff' => 6, 'bhw' => 47, 'consultations' => 178],
 ];
 
 $moduleUsage = [
@@ -103,22 +89,71 @@ $moduleUsage = [
 
 $mockAuditLogs = [
     ['id' => 'AL001', 'user' => 'Dr. Maria C. Santos', 'role' => 'MHO', 'action' => 'Viewed patient record: Ricardo Dimayuga', 'module' => 'Patient Records', 'timestamp' => '2026-06-10 14:32:15', 'ip' => '192.168.1.45', 'status' => 'success'],
-    ['id' => 'AL002', 'user' => 'Midwife Rosario Peralta', 'role' => 'Midwife', 'action' => 'Created maternal health record: Cristina Magpayo', 'module' => 'Maternal Health', 'timestamp' => '2026-06-10 11:15:08', 'ip' => '192.168.1.47', 'status' => 'success'],
-    ['id' => 'AL003', 'user' => 'admin@nasugbu.rhu.gov.ph', 'role' => 'Admin', 'action' => 'Exported FHSIS Monthly Report — May 2026', 'module' => 'DOH Reports', 'timestamp' => '2026-06-10 09:05:44', 'ip' => '192.168.1.10', 'status' => 'success'],
-    ['id' => 'AL004', 'user' => 'unknown@external.com', 'role' => 'Unknown', 'action' => 'Failed login attempt — 3 retries', 'module' => 'Authentication', 'timestamp' => '2026-06-10 08:44:21', 'ip' => '203.177.55.12', 'status' => 'failed'],
-    ['id' => 'AL005', 'user' => 'RN Clara Mendez', 'role' => 'Nurse', 'action' => 'Recorded blood transfusion: Ricardo Dimayuga', 'module' => 'Transfusion Log', 'timestamp' => '2026-06-10 07:58:10', 'ip' => '192.168.1.48', 'status' => 'success'],
-    ['id' => 'AL006', 'user' => 'Dr. Joseph T. Ramos', 'role' => 'Physician', 'action' => 'Issued medical certificate: HC-2026-004', 'module' => 'Health Certificates', 'timestamp' => '2026-06-09 15:22:33', 'ip' => '192.168.1.46', 'status' => 'success'],
-    ['id' => 'AL007', 'user' => 'Ramon Villareal', 'role' => 'Sanitary Inspector', 'action' => 'Submitted inspection report: SI001', 'module' => 'Sanitation', 'timestamp' => '2026-06-09 12:10:05', 'ip' => '192.168.1.50', 'status' => 'success'],
-    ['id' => 'AL008', 'user' => 'Natividad Puno', 'role' => 'BHW', 'action' => 'Updated immunization record: Baby Reyes', 'module' => 'Immunization', 'timestamp' => '2026-06-09 10:45:19', 'ip' => '192.168.1.55', 'status' => 'success'],
 ];
 
 $mockResidents = [
     ['id' => 'RES-001', 'name' => 'Maria Clara Santos', 'barangay' => 'Halang', 'philhealthNo' => 'PH-123456789', 'registeredDate' => '2026-01-15', 'lastLogin' => '2026-06-10', 'status' => 'active'],
-    ['id' => 'RES-002', 'name' => 'Pedro Reyes Jr.', 'barangay' => 'Mabini', 'philhealthNo' => 'PH-234567890', 'registeredDate' => '2026-02-20', 'lastLogin' => '2026-06-08', 'status' => 'active'],
-    ['id' => 'RES-003', 'name' => 'Gloria Santiago', 'barangay' => 'San Jose', 'philhealthNo' => '', 'registeredDate' => '2026-03-05', 'lastLogin' => '2026-05-30', 'status' => 'active'],
-    ['id' => 'RES-004', 'name' => 'Ramon Flores', 'barangay' => 'Poblacion', 'philhealthNo' => 'PH-345678901', 'registeredDate' => '2026-04-12', 'lastLogin' => '2026-04-20', 'status' => 'inactive'],
-    ['id' => 'RES-005', 'name' => 'Corazon dela Cruz', 'barangay' => 'Kumintang Ilaya', 'philhealthNo' => 'PH-456789012', 'registeredDate' => '2026-01-28', 'lastLogin' => '2026-06-09', 'status' => 'active'],
 ];
+
+// Attempt to load from DB
+@include_once __DIR__ . '/db.php';
+if (isset($pdo) && $pdo) {
+    try {
+        // staff
+        $stmt = $pdo->query('SELECT s.id, u.first_name, u.last_name, s.staff_type, s.specialization, s.phone_number, s.is_active FROM staff s LEFT JOIN users u ON s.user_id = u.id ORDER BY s.id LIMIT 50');
+        $staff = [];
+        while ($r = $stmt->fetch()) {
+            $staff[] = [
+                'id' => $r['id'],
+                'name' => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: 'Staff ' . $r['id'],
+                'position' => $r['staff_type'] ?? '',
+                'specialization' => $r['specialization'] ?? '',
+                'contactNo' => $r['phone_number'] ?? '',
+                'status' => $r['is_active'] ? 'active' : 'inactive',
+            ];
+        }
+        if (!empty($staff)) $mockRHUStaff = $staff;
+
+        // bhw
+        $stmt = $pdo->query('SELECT b.id, s.id AS staff_id, u.first_name, u.last_name, b.barangay, b.assigned_date FROM bhw b LEFT JOIN staff s ON b.staff_id = s.id LEFT JOIN users u ON s.user_id = u.id LIMIT 50');
+        $bhws = [];
+        while ($r = $stmt->fetch()) {
+            $bhws[] = [
+                'id' => $r['id'],
+                'name' => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: 'BHW ' . $r['id'],
+                'barangay' => $r['barangay'] ?? '',
+                'contactNo' => '',
+                'yearsOfService' => null,
+                'activeStatus' => true,
+            ];
+        }
+        if (!empty($bhws)) $mockBHWs = $bhws;
+
+        // audit logs
+        $stmt = $pdo->query('SELECT id, user_id, action, timestamp, ip_address, new_values, old_values FROM audit_logs ORDER BY timestamp DESC LIMIT 20');
+        $logs = [];
+        while ($r = $stmt->fetch()) {
+            $logs[] = [
+                'id' => $r['id'],
+                'user' => $r['user_id'],
+                'role' => '',
+                'action' => $r['action'],
+                'module' => '',
+                'timestamp' => $r['timestamp'],
+                'ip' => $r['ip_address'],
+                'status' => 'success',
+            ];
+        }
+        if (!empty($logs)) $mockAuditLogs = $logs;
+
+        // residents count (used in some metrics)
+        $resCount = (int) $pdo->query('SELECT COUNT(*) FROM residents')->fetchColumn();
+        $systemMetrics = [['month' => 'Jun', 'residents' => $resCount, 'staff' => count($mockRHUStaff), 'bhw' => count($mockBHWs), 'consultations' => 0]];
+
+    } catch (PDOException $e) {
+        error_log('RHUAdminDashboard DB: ' . $e->getMessage());
+    }
+}
 
 $tabLabelMap = [
     'overview' => 'Overview',

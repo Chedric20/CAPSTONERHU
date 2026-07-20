@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Heart, Mail, Lock, Eye, EyeOff, User, Shield, Phone, MapPin, ChevronRight } from 'lucide-react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { RECAPTCHA_SITE_KEY } from '../../config/recaptcha';
+import { authAPI } from '../utils/apiService';
 import { RHU_INFO } from '../utils/mockData';
 import { BARANGAY_NAMES } from '../../data/nasugbuBarangays';
 
@@ -14,17 +15,61 @@ export function ResidentLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [captchaValue, setCaptchaValue] = useState<string | null>(null);
   const recaptchaRef = useRef<ReCAPTCHA>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     fullName: '', email: '', password: '', contactNo: '', barangay: '', philhealthNo: '', dob: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // During local development allow bypassing reCAPTCHA to make testing easier
+  const isDevBypass = import.meta.env.DEV || window.location.hostname === 'localhost' || !RECAPTCHA_SITE_KEY;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!captchaValue) {
-      alert('Please complete the reCAPTCHA verification');
+    setErrorMessage(null);
+
+    if (!captchaValue && !isDevBypass) {
+      setErrorMessage('Please complete the reCAPTCHA verification.');
       return;
     }
-    navigate('/resident/dashboard');
+
+    setIsSubmitting(true);
+
+    try {
+      if (mode === 'login') {
+        const response = await authAPI.login(formData.email, formData.password);
+        authAPI.setAuthToken(null, response);
+      } else {
+        const [firstName, ...lastNameParts] = formData.fullName.trim().split(' ');
+        const lastName = lastNameParts.join(' ') || firstName;
+
+        const response = await authAPI.register({
+          username: formData.email,
+          email: formData.email,
+          password: formData.password,
+          first_name: firstName,
+          last_name: lastName,
+          contact_number: formData.contactNo,
+          barangay: formData.barangay,
+          date_of_birth: formData.dob,
+          philhealth_id: formData.philhealthNo,
+        });
+
+        authAPI.setAuthToken(null, {
+          id: response.id,
+          username: formData.email,
+          email: formData.email,
+          role: 'RESIDENT',
+          resident: { id: response.residentId },
+        });
+      }
+
+      navigate('/resident/dashboard');
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Unable to authenticate. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

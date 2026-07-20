@@ -2,7 +2,7 @@
 // This script converts all .tsx component files to PHP
 // Place all remaining .tsx files content below and convert to PHP
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 // Handle file-based routing for PHP components
 $component = isset($_GET['component']) ? basename($_GET['component']) : 'LandingPage';

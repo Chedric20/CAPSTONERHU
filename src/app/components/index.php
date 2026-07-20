@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 // Get all tsx components and create PHP equivalents
 $components = [
@@ -24,8 +24,47 @@ $components = [
     'SanitaryDashboard' => 'Sanitary Inspector Dashboard'
 ];
 
-// Get the current component from URL or parameter
-$component = isset($_GET['component']) ? basename($_GET['component']) : 'LandingPage';
+$component = null;
+// 1) If explicit GET param provided, use it
+if (isset($_GET['component'])) {
+    $component = basename($_GET['component']);
+} else {
+    // 2) Try to derive the component from the request URI for SPA-style routes
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
+    // Remove the base path if the app is served from a subdirectory
+    $base = '/CAPSTONERHU';
+    if (stripos($requestPath, $base) === 0) {
+        $requestPath = substr($requestPath, strlen($base));
+    }
+    $requestPath = trim($requestPath, '/');
+    if ($requestPath !== '') {
+        $segments = array_values(array_filter(explode('/', $requestPath)));
+        $candidates = [];
+        // Build candidate component names by joining segments in StudlyCase
+        for ($i = 1; $i <= count($segments); $i++) {
+            $parts = array_slice($segments, 0, $i);
+            $nameParts = array_map(function ($s) {
+                if (strtolower($s) === 'rhu') return 'RHU';
+                return ucfirst(strtolower($s));
+            }, $parts);
+            $candidates[] = implode('', $nameParts);
+        }
+        // Try candidates in order (longest first)
+        $candidates = array_reverse($candidates);
+        foreach ($candidates as $cand) {
+            $phpFile = __DIR__ . '/' . $cand . '.php';
+            if (file_exists($phpFile)) {
+                $component = $cand;
+                break;
+            }
+        }
+    }
+}
+
+// Default component
+if (!$component) {
+    $component = 'LandingPage';
+}
 $title = isset($components[$component]) ? $components[$component] : 'Component';
 
 // Check if component exists

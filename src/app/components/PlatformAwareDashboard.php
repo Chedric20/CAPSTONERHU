@@ -1,5 +1,5 @@
 ﻿<?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 // PlatformAwareDashboard PHP Component
 // Converted from React/TypeScript to PHP
 // Maintains all UI, styling, and functionality
