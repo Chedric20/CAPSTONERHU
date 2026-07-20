@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter } from "react-router-dom";
 import { LandingPage } from "./components/LandingPage";
 import { DonorDashboard } from "./components/DonorDashboard";
 import { AdminDashboard } from "./components/AdminDashboard";
@@ -53,4 +53,4 @@ export const router = createBrowserRouter([
   { path: "/hospital/register", Component: HospitalRegistration },
   { path: "/admin/login", Component: AdminLogin },
   { path: "/admin/dashboard", Component: AdminDashboard },
-]);
+], { basename: "/CAPSTONERHU" });

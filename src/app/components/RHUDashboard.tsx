@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type React from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Stethoscope, Droplets, Users, Calendar, FileText, TrendingUp, Bell, LogOut, Settings,
   Search, Plus, X, AlertTriangle, CheckCircle, Clock, ArrowUpRight, ChevronRight,

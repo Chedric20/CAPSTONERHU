@@ -1,4 +1,4 @@
-import { RouterProvider } from 'react-router';
+import { RouterProvider } from 'react-router-dom';
 import { router } from './routes';
 import 'leaflet/dist/leaflet.css';
 import '../styles/responsive.css';
