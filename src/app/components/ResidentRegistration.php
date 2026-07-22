@@ -19,8 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $philhealth_no = trim($_POST['philhealth_no'] ?? '');
     $dob = trim($_POST['dob'] ?? '');
 
-    if ($first_name === '' || $last_name === '' || $email === '' || $password === '') {
-      $error = 'First name, last name, email, and password are required.';
+    if ($first_name === '' || $last_name === '' || $email === '' || $password === '' || $dob === '' || $barangay === '' || $address === '') {
+      $error = 'First name, last name, email, password, date of birth, barangay, and address are required.';
     } elseif ($password !== $confirm_password) {
       $error = 'Password and confirmation do not match.';
     } elseif (strlen($password) < 8) {
@@ -37,10 +37,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // determine role_id for residents; create if missing
-                $roleId = $pdo->query("SELECT id FROM roles WHERE name = 'resident' LIMIT 1")->fetchColumn();
+                $roleId = $pdo->query("SELECT id FROM roles WHERE UPPER(name) = 'RESIDENT' LIMIT 1")->fetchColumn();
                 if (!$roleId) {
                   $ins = $pdo->prepare('INSERT INTO roles (name, description) VALUES (:name, :desc)');
-                  $ins->execute(['name' => 'resident', 'desc' => 'Resident role']);
+                  $ins->execute(['name' => 'RESIDENT', 'desc' => 'Resident role']);
                   $roleId = (int)$pdo->lastInsertId();
                 }
 
@@ -66,24 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 error_log('ResidentRegistration: ' . $e->getMessage());
                 $error = $e->getMessage();
             }
-        } else {
-        // fallback: store in session for mock flow (include password for dev login)
-        $_SESSION['resident_registration'] = [
-          'first_name' => $first_name,
-          'last_name' => $last_name,
-          'email' => $email,
-          'password' => $password,
-          'phone' => $phone,
-          'barangay' => $barangay,
-          'address' => $address,
-          'philhealth_no' => $philhealth_no,
-          'dob' => $dob,
-          'submitted_at' => date('c'),
-        ];
-        $_SESSION['resident_registration_flash'] = 'Registration saved (development fallback)';
-        header('Location: ' . ($base ?? '/CAPSTONERHU') . '/resident/login');
-        exit;
-      }
+        } else $error = 'The database is unavailable. Please try again later.';
     }
 }
 

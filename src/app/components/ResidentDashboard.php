@@ -1,214 +1,162 @@
-﻿<?php
+<?php
 if (session_status() === PHP_SESSION_NONE) session_start();
 
-// Base path for redirects (fallback to project subfolder)
 $base = $base ?? '/CAPSTONERHU';
-
-// Load DB connection (sets $pdo or null)
 require_once __DIR__ . '/db.php';
 
-// Require authenticated user
 if (empty($_SESSION['user'])) {
     header('Location: ' . $base . '/resident/login');
     exit;
+}
+
+function esc($value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function residentAge(?string $dateOfBirth): ?int {
+    if (!$dateOfBirth) return null;
+    try { return (new DateTime($dateOfBirth))->diff(new DateTime('today'))->y; } catch (Exception $e) { return null; }
 }
 
 $user = $_SESSION['user'];
 $resident = null;
 $consultations = [];
 $vaccinationRecords = [];
+$certificates = [];
+$loadError = null;
 
 if (!empty($pdo)) {
     try {
         if (!empty($user['resident_id'])) {
-            $rstmt = $pdo->prepare('SELECT * FROM residents WHERE id = :id LIMIT 1');
-            $rstmt->execute(['id' => $user['resident_id']]);
-            $resident = $rstmt->fetch();
+            $statement = $pdo->prepare('SELECT * FROM residents WHERE id = :id LIMIT 1');
+            $statement->execute(['id' => $user['resident_id']]);
+            $resident = $statement->fetch();
+        }
+        if (!$resident && !empty($user['email'])) {
+            $statement = $pdo->prepare('SELECT * FROM residents WHERE email = :email LIMIT 1');
+            $statement->execute(['email' => $user['email']]);
+            $resident = $statement->fetch();
         }
 
-        // Fallback: lookup by email if resident_id not present
-        if (!$resident && !empty($user['email'])) {
-            $rstmt = $pdo->prepare('SELECT * FROM residents WHERE email = :email LIMIT 1');
-            $rstmt->execute(['email' => $user['email']]);
-            $resident = $rstmt->fetch();
+        if ($resident) {
+            $residentId = (int)$resident['id'];
+            $statement = $pdo->prepare(
+                'SELECT c.*, CONCAT_WS(" ", u.first_name, u.last_name) AS physician_name
+                 FROM consultations c
+                 LEFT JOIN physician p ON c.physician_id = p.id
+                 LEFT JOIN staff s ON p.staff_id = s.id
+                 LEFT JOIN users u ON s.user_id = u.id
+                 WHERE c.resident_id = :resident_id
+                 ORDER BY c.consultation_date DESC, c.id DESC'
+            );
+            $statement->execute(['resident_id' => $residentId]);
+            $consultations = $statement->fetchAll();
+
+            $statement = $pdo->prepare(
+                'SELECT vr.*, COALESCE(i.vaccine_name, CONCAT("Vaccine record #", vr.vaccine_id)) AS vaccine_name,
+                        CONCAT_WS(" ", u.first_name, u.last_name) AS provider_name
+                 FROM vaccination_records vr
+                 LEFT JOIN immunization_schedules i ON vr.vaccine_id = i.id
+                 LEFT JOIN staff s ON vr.healthcare_provider_id = s.id
+                 LEFT JOIN users u ON s.user_id = u.id
+                 WHERE vr.resident_id = :resident_id
+                 ORDER BY vr.vaccination_date DESC, vr.id DESC'
+            );
+            $statement->execute(['resident_id' => $residentId]);
+            $vaccinationRecords = $statement->fetchAll();
+
+            $statement = $pdo->prepare(
+                'SELECT hc.*, ct.certificate_type_name
+                 FROM health_certificates hc
+                 LEFT JOIN certificate_types ct ON hc.certificate_type_id = ct.id
+                 WHERE hc.resident_id = :resident_id
+                 ORDER BY hc.issue_date DESC, hc.id DESC'
+            );
+            $statement->execute(['resident_id' => $residentId]);
+            $certificates = $statement->fetchAll();
         }
     } catch (Exception $e) {
-        error_log('ResidentDashboard: DB error: ' . $e->getMessage());
-        $resident = null;
+        error_log('ResidentDashboard: data load failed: ' . $e->getMessage());
+        $loadError = 'Some health records could not be loaded. Please try again later.';
     }
 }
 
-// If still no resident, try session-stored registration (dev fallback)
-if (!$resident && !empty($_SESSION['resident_registration'])) {
-    $resident = $_SESSION['resident_registration'];
-}
+if (!$resident && !empty($_SESSION['resident_registration'])) $resident = $_SESSION['resident_registration'];
 
-// Minimal escape helper
-function esc($s) { return htmlspecialchars((string)$s, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
+$lastConsultation = $consultations[0] ?? null;
+$currentYear = (int)date('Y');
+$visitsThisYear = count(array_filter($consultations, fn($consultation) => !empty($consultation['consultation_date']) && (int)date('Y', strtotime($consultation['consultation_date'])) === $currentYear));
+$totalPrescriptions = array_sum(array_map(fn($consultation) => empty($consultation['medications_prescribed']) ? 0 : count(array_filter(preg_split('/,\s*/', $consultation['medications_prescribed']))), $consultations));
+$initials = strtoupper(substr($resident['first_name'] ?? 'R', 0, 1) . substr($resident['last_name'] ?? 'S', 0, 1));
+$age = residentAge($resident['date_of_birth'] ?? null);
+$tabs = ['home' => ['Home', '⌂'], 'records' => ['My Records', '▤'], 'immunization' => ['Immunization', '⌁'], 'certificates' => ['Certificates', '▧'], 'events' => ['Events & Programs', '▣'], 'contact' => ['Contact RHU', '☎']];
+$events = [
+    ['Jun 20', 'Blood Drive — City Hall', 'Free blood pressure check for all donors', 'red'],
+    ['Jun 24', 'Free Cervical Cancer Screening', 'Halang Barangay Hall, 8AM–12NN', 'pink'],
+    ['Jun 28', 'Senior Citizens Health Fair', 'Free ECG, blood glucose, BP monitoring', 'blue'],
+    ['Jul 1–31', 'Nutrition Month (OPT+)', 'Free growth monitoring for 0–5 years', 'green'],
+    ['Jul 10', 'Family Planning Counseling Day', 'RHU Main, free FP consultation', 'rose'],
+    ['Jul 15', 'TB Awareness Seminar', 'Barangay Halang, 9AM', 'orange'],
+    ['Aug 1', 'National Immunization Day', 'Free vaccines for children 0–5', 'indigo'],
+];
+$eventClasses = ['red' => 'border-red-200 bg-red-50', 'pink' => 'border-pink-200 bg-pink-50', 'blue' => 'border-blue-200 bg-blue-50', 'green' => 'border-green-200 bg-green-50', 'rose' => 'border-rose-200 bg-rose-50', 'orange' => 'border-orange-200 bg-orange-50', 'indigo' => 'border-indigo-200 bg-indigo-50'];
+$dotClasses = ['red' => 'bg-red-500', 'pink' => 'bg-pink-500', 'blue' => 'bg-blue-500', 'green' => 'bg-green-500', 'rose' => 'bg-rose-500', 'orange' => 'bg-orange-500', 'indigo' => 'bg-indigo-500'];
 ?>
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Resident Dashboard - RedPulse RHU</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>/* tiny helper */ .hidden-tab{display:none}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resident Dashboard - RedPulse RHU</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen bg-gray-50">
-    <header class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white shadow-xl sticky top-0 z-40">
-        <div class="px-4 sm:px-6 py-3">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">❤</div>
-                    <div>
-                        <h1 class="text-base font-bold">RedPulse RHU</h1>
-                        <p class="text-xs text-emerald-200">Resident Health Portal</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3">
-                    <div class="bg-white/10 rounded-lg px-3 py-1.5 flex items-center gap-2">
-                        <div class="w-7 h-7 bg-emerald-300 rounded-full flex items-center justify-center"><span class="text-emerald-900 font-bold text-xs"><?php echo esc(($resident['first_name'] ?? '') ? strtoupper(substr($resident['first_name'],0,1) . ($resident['last_name'] ? substr($resident['last_name'],0,1) : '')) : 'RS'); ?></span></div>
-                        <span class="text-sm font-semibold hidden sm:block"><?php echo esc($resident['first_name'] ?? 'Resident'); ?></span>
-                    </div>
-                    <a href="<?php echo $base ?>/resident/logout" class="p-2 rounded-lg hover:bg-white/10">Sign out</a>
-                </div>
-            </div>
+  <header class="sticky top-0 z-40 bg-gradient-to-r from-emerald-700 to-teal-700 text-white shadow-xl">
+    <div class="px-4 py-3 sm:px-6"><div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3"><div class="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 text-red-300">♥</div><div><h1 class="text-base font-bold">RedPulse RHU</h1><p class="text-xs text-emerald-200">Resident Health Portal</p></div></div>
+      <div class="flex items-center gap-2">
+        <div class="relative"><button type="button" data-notifications class="relative rounded-lg p-2 hover:bg-white/10" aria-label="Notifications">♢<span class="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-400"></span></button>
+          <div data-notification-panel class="hidden absolute right-0 top-10 z-50 w-72 overflow-hidden rounded-xl border border-gray-100 bg-white text-gray-800 shadow-2xl"><div class="flex items-center justify-between border-b p-3"><p class="text-sm font-bold">Notifications</p><button type="button" data-close-notifications class="text-xs font-medium text-gray-500">Close</button></div><div class="border-b bg-emerald-50/60 p-3 text-xs"><p>Your hypertension follow-up is due on July 10, 2026.</p><p class="mt-1 text-gray-400">2 days ago</p></div><div class="border-b bg-emerald-50/60 p-3 text-xs"><p>Annual influenza vaccine due October 2026. Schedule now.</p><p class="mt-1 text-gray-400">1 week ago</p></div><div class="p-3 text-xs"><p>Medical certificate HC-2026-041 is ready for download.</p><p class="mt-1 text-gray-400">Jun 10</p></div></div>
         </div>
+        <div class="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5"><div class="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-300 text-xs font-bold text-emerald-900"><?= esc($initials) ?></div><span class="hidden text-sm font-semibold sm:block"><?= esc($resident['first_name'] ?? 'Resident') ?></span></div>
+        <a href="<?= esc($base) ?>/resident/logout" class="rounded-lg p-2 text-sm hover:bg-white/10">Sign out</a>
+      </div>
+    </div></div>
+    <nav class="hidden gap-1 overflow-x-auto px-4 pb-0.5 sm:flex"><?php foreach ($tabs as $id => [$label, $icon]): ?><button type="button" data-tab-button="<?= esc($id) ?>" class="whitespace-nowrap rounded-t-lg px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-white/10"><?= esc($icon) ?> <?= esc($label) ?></button><?php endforeach; ?></nav>
+  </header>
 
-        <div class="hidden sm:flex px-4 gap-1 overflow-x-auto pb-0.5">
-            <?php $tabs = ['home'=>'Home','records'=>'My Records','immunization'=>'Immunization','certificates'=>'Certificates','events'=>'Events & Programs','contact'=>'Contact RHU']; foreach($tabs as $id=>$label): ?>
-                <button data-tab="<?php echo $id ?>" class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-t-lg text-emerald-100 hover:bg-white/10"><?php echo $label ?></button>
-            <?php endforeach; ?>
-        </div>
-    </header>
+  <main class="mx-auto w-full max-w-4xl space-y-4 px-3 py-4 pb-28 sm:px-4 sm:py-6 sm:pb-6">
+    <?php if ($loadError): ?><div class="rounded-3xl border border-red-200 bg-red-50 p-8 text-center text-red-700"><p class="mb-2 font-semibold">Unable to load your data.</p><p><?= esc($loadError) ?></p></div><?php endif; ?>
 
-    <main class="max-w-4xl mx-auto w-full px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5 pb-28 sm:pb-6">
-        <?php
-        // Load consultations and vaccination records from DB if available
-        $lastConsultation = null;
-        $totalVisits = 0;
-        $visitsThisYear = 0;
-        $totalPrescriptions = 0;
-        if (!empty($pdo) && !empty($resident['id'])) {
-                try {
-                        $rid = (int)$resident['id'];
-                        $cstmt = $pdo->prepare('SELECT * FROM consultations WHERE resident_id = :rid ORDER BY consultation_date DESC, id DESC');
-                        $cstmt->execute(['rid' => $rid]);
-                        $consultations = $cstmt->fetchAll();
+    <section data-tab-panel="home" class="space-y-4 sm:space-y-5">
+      <div class="rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-5 text-white"><div class="flex items-start justify-between"><div><p class="text-sm text-emerald-200">Good day,</p><h2 class="mt-0.5 text-2xl font-black"><?= esc(($resident['first_name'] ?? '') ? ($resident['first_name'] . ' ' . ($resident['last_name'] ?? '')) : 'Resident') ?></h2><div class="mt-3 flex flex-wrap gap-3 text-sm"><span class="rounded-full bg-white/20 px-3 py-1">⌖ <?= esc($resident['barangay'] ?? 'Unknown') ?></span><span class="rounded-full bg-white/20 px-3 py-1">♥ <?= esc($resident['blood_type'] ?? 'Unknown') ?></span><span class="rounded-full bg-white/20 px-3 py-1">♙ <?= $age === null ? '—' : esc($age) . ' y/o' ?></span></div></div><div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 text-3xl">♙</div></div><div class="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 text-xs"><div><p class="text-emerald-200">PhilHealth No.</p><p class="font-semibold"><?= esc($resident['philhealth_id'] ?? 'Not available') ?></p></div><div><p class="text-emerald-200">Patient ID</p><p class="font-semibold"><?= esc($resident['id'] ?? '—') ?></p></div></div></div>
+      <div class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"><span class="text-amber-600">⚠</span><div><p class="text-sm font-bold text-amber-800">Health Reminders</p><ul class="mt-1 space-y-1 text-sm text-amber-700"><li>• Hypertension follow-up due: <strong>July 10, 2026</strong></li><li>• Annual influenza vaccine due: <strong>October 2026</strong></li></ul></div></div>
+      <div><h3 class="mb-3 font-bold text-gray-900">Quick Access</h3><div class="grid grid-cols-2 gap-3 sm:grid-cols-3"><?php foreach ([['My Consultations','records','bg-blue-600','⚕'],['Immunization Card','immunization','bg-indigo-600','⌁'],['My Certificates','certificates','bg-green-600','▧'],['Health Events','events','bg-rose-600','▣'],['Contact RHU','contact','bg-teal-600','☎'],['Health Tips','home','bg-purple-600','♥']] as [$label, $target, $color, $icon]): ?><button type="button" data-tab-link="<?= esc($target) ?>" class="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"><span class="flex h-9 w-9 items-center justify-center rounded-lg <?= esc($color) ?> text-white"><?= esc($icon) ?></span><span class="text-sm font-semibold leading-tight text-gray-700"><?= esc($label) ?></span></button><?php endforeach; ?></div></div>
+      <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5"><div class="mb-3 flex items-center justify-between"><h3 class="font-bold text-gray-900">Last Visit</h3><button type="button" data-tab-link="records" class="text-xs text-emerald-600 hover:underline">View all →</button></div><div class="rounded-lg bg-gray-50 p-4"><div class="flex items-start justify-between"><div><p class="font-bold text-gray-900"><?= esc($lastConsultation['diagnosis'] ?? 'No consultations yet') ?></p><p class="mt-1 text-sm text-gray-500"><?= esc(($lastConsultation['physician_name'] ?? '') ?: 'No physician assigned') ?></p><?php if (!empty($lastConsultation['medications_prescribed'])): ?><div class="mt-2 flex flex-wrap gap-1"><?php foreach (array_filter(preg_split('/,\s*/', $lastConsultation['medications_prescribed'])) as $medication): ?><span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700"><?= esc($medication) ?></span><?php endforeach; ?></div><?php endif; ?></div><span class="ml-3 whitespace-nowrap font-mono text-xs text-gray-400"><?= esc($lastConsultation['consultation_date'] ?? '—') ?></span></div><?php if (!empty($lastConsultation['follow_up_date'])): ?><div class="mt-3 border-t border-gray-200 pt-3 text-sm text-gray-600">◷ Next visit: <strong class="text-gray-900"><?= esc($lastConsultation['follow_up_date']) ?></strong></div><?php endif; ?></div></div>
+      <div><h3 class="mb-3 font-bold text-gray-900">★ Health Tips</h3><div class="space-y-3"><div class="flex gap-3 rounded-xl bg-red-50 p-4 text-red-700">♥<p class="text-sm">Monitor your blood pressure regularly. Hypertension has no symptoms but can lead to stroke.</p></div><div class="flex gap-3 rounded-xl bg-blue-50 p-4 text-blue-700">⚕<p class="text-sm">At least 150 minutes of moderate physical activity per week reduces chronic disease risk by 30%.</p></div><div class="flex gap-3 rounded-xl bg-indigo-50 p-4 text-indigo-700">♜<p class="text-sm">Stay up-to-date with your vaccinations. Annual flu vaccine is recommended for adults 18+.</p></div></div></div>
+    </section>
 
-                        $vstmt = $pdo->prepare('SELECT * FROM vaccination_records WHERE resident_id = :rid ORDER BY vaccination_date DESC');
-                        $vstmt->execute(['rid' => $rid]);
-                        $vaccinationRecords = $vstmt->fetchAll();
+    <section data-tab-panel="records" class="hidden space-y-4 sm:space-y-5"><h2 class="text-base font-bold text-gray-900 sm:text-xl">▤ My Health Records</h2><div class="grid grid-cols-3 gap-3"><?php foreach ([['Total Visits',count($consultations),'text-blue-600'],['This Year',$visitsThisYear,'text-emerald-600'],['Prescriptions',$totalPrescriptions,'text-purple-600']] as [$label, $value, $color]): ?><div class="rounded-xl border border-gray-100 bg-white p-3 text-center shadow-sm sm:p-4"><p class="text-2xl font-black <?= esc($color) ?>"><?= esc($value) ?></p><p class="mt-0.5 text-xs font-semibold text-gray-500"><?= esc($label) ?></p></div><?php endforeach; ?></div><div class="space-y-3"><?php if (!$consultations): ?><div class="rounded-xl border border-gray-100 bg-white p-5 text-center text-gray-500 shadow-sm">No consultations recorded yet. Your past visits will appear here once they are available.</div><?php else: foreach ($consultations as $index => $consultation): $medications = array_filter(preg_split('/,\s*/', $consultation['medications_prescribed'] ?? '')); ?><article class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"><div class="flex flex-wrap items-start justify-between gap-2"><div class="flex items-start gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-600">⚕</span><div><p class="font-bold text-gray-900"><?= esc($consultation['diagnosis'] ?? 'Consultation details') ?></p><p class="text-sm text-gray-500"><?= esc($consultation['physician_name'] ?: 'Physician not available') ?></p></div></div><div class="text-right"><p class="font-mono text-xs text-gray-400"><?= esc($consultation['consultation_date'] ?? '—') ?></p><?php if (!empty($consultation['treatment_plan'])): ?><span class="mt-1 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700">Treatment plan</span><?php endif; ?></div></div><div class="mt-3 border-t border-gray-100 pt-3"><p class="mb-1.5 text-xs font-semibold text-gray-500">Medications prescribed:</p><div class="flex flex-wrap gap-1"><?php if ($medications): foreach ($medications as $medication): ?><span class="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-xs text-blue-700"><?= esc($medication) ?></span><?php endforeach; else: ?><span class="text-xs text-gray-400">None recorded</span><?php endif; ?></div></div><div class="mt-2 flex items-center justify-between text-xs text-gray-400"><span class="font-mono"><?= esc($consultation['id'] ?? 'CONS-' . ($index + 1)) ?></span><button type="button" class="font-semibold text-blue-600 hover:underline">⇩ Download</button></div></article><?php endforeach; endif; ?></div></section>
 
-                        $totalVisits = count($consultations);
-                        $currentYear = (int)date('Y');
-                        foreach ($consultations as $c) {
-                                if (!empty($c['consultation_date']) && (int)date('Y', strtotime($c['consultation_date'])) === $currentYear) $visitsThisYear++;
-                                if (!empty($c['medications_prescribed'])) {
-                                        $meds = preg_split('/,\s*/', $c['medications_prescribed']);
-                                        $totalPrescriptions += count($meds);
-                                }
-                        }
-                        $lastConsultation = $consultations[0] ?? null;
-                } catch (Exception $e) {
-                        error_log('ResidentDashboard: fetch error ' . $e->getMessage());
-                }
-        }
-        ?>
+    <section data-tab-panel="immunization" class="hidden space-y-4 sm:space-y-5"><h2 class="text-base font-bold text-gray-900 sm:text-xl">⌁ Immunization Record</h2><div class="flex gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-700">✓<p>Your immunization records are verified by <strong>Nasugbu Rural Health Unit I</strong>. Present this screen or download your card at the RHU office.</p></div><div class="space-y-3"><?php if (!$vaccinationRecords): ?><div class="rounded-xl border border-gray-100 bg-white p-5 text-center text-gray-500 shadow-sm">No vaccination records found. Your immunization history will appear here once available.</div><?php else: foreach ($vaccinationRecords as $record): $upToDate = !empty($record['next_dose_date']); ?><article class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm"><span class="flex h-10 w-10 items-center justify-center rounded-xl <?= $upToDate ? 'bg-indigo-100 text-indigo-600' : 'bg-green-100 text-green-600' ?>">♜</span><div class="min-w-0 flex-1"><p class="text-sm font-bold text-gray-900"><?= esc($record['vaccine_name']) ?></p><p class="mt-0.5 text-xs text-gray-500">Last given: <?= esc($record['vaccination_date'] ?? '—') ?></p><?php if ($upToDate): ?><p class="mt-0.5 text-xs text-emerald-700">Next due: <strong><?= esc($record['next_dose_date']) ?></strong></p><?php endif; ?><?php if (!empty($record['provider_name'])): ?><p class="mt-0.5 text-xs text-gray-500">Provided by: <?= esc($record['provider_name']) ?></p><?php endif; ?></div><span class="rounded-full px-2 py-1 text-xs font-bold <?= $upToDate ? 'bg-indigo-100 text-indigo-700' : 'bg-green-100 text-green-700' ?>"><?= $upToDate ? 'Up to date' : 'Complete' ?></span></article><?php endforeach; endif; ?></div><div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5"><h3 class="mb-3 font-bold text-gray-900">ⓘ Recommended for Adults 36+</h3><div class="space-y-2 text-sm text-gray-600"><?php foreach (['Annual Influenza Vaccine','Pneumococcal vaccine every 5 years','Td booster every 10 years','Hepatitis B (if not previously vaccinated)','COVID-19 booster (per DOH schedule)'] as $recommendation): ?><p>› <?= esc($recommendation) ?></p><?php endforeach; ?></div></div><button type="button" class="w-full rounded-xl bg-indigo-600 py-3 font-semibold text-white hover:bg-indigo-700">⇩ Download Immunization Card</button></section>
 
-        <!-- Loading / error not implemented here; render Home by default -->
-        <section id="tab-home">
-            <div class="space-y-4 sm:space-y-5">
-                <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-5 text-white">
-                    <div class="flex items-start justify-between">
-                        <div>
-                            <p class="text-emerald-200 text-sm">Good day,</p>
-                            <h2 class="text-2xl font-black mt-0.5"><?php echo esc(($resident['first_name'] ?? '') ? ($resident['first_name'] . ' ' . ($resident['last_name'] ?? '')) : 'Resident'); ?></h2>
-                            <div class="flex flex-wrap gap-3 mt-3 text-sm">
-                                <span class="flex items-center gap-1 bg-white/20 rounded-full px-3 py-1"><?php echo esc($resident['barangay'] ?? 'Unknown'); ?></span>
-                                <span class="flex items-center gap-1 bg-white/20 rounded-full px-3 py-1"><?php echo esc($resident['blood_type'] ?? 'Unknown'); ?></span>
-                                <span class="flex items-center gap-1 bg-white/20 rounded-full px-3 py-1"><?php if (!empty($resident['dob'])) { $age = max(0, (int)date('Y') - (int)date('Y', strtotime($resident['dob']))); echo esc($age) . ' y/o'; } else { echo '—'; } ?></span>
-                            </div>
-                        </div>
-                        <div class="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center flex-shrink-0">👤</div>
-                    </div>
-                    <div class="mt-4 pt-4 border-t border-white/20 grid grid-cols-2 gap-3 text-xs">
-                        <div><p class="text-emerald-200">PhilHealth No.</p><p class="font-semibold"><?php echo esc($resident['philhealth_no'] ?? 'Not available'); ?></p></div>
-                        <div><p class="text-emerald-200">Patient ID</p><p class="font-semibold"><?php echo esc($resident['id'] ?? '—'); ?></p></div>
-                    </div>
-                </div>
+    <section data-tab-panel="certificates" class="hidden space-y-4 sm:space-y-5"><div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-bold text-gray-900 sm:text-xl">▧ My Certificates</h2><button type="button" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">+ Request New</button></div><?php if (!$certificates): ?><div class="rounded-xl border border-gray-100 bg-white p-5 text-center text-gray-500 shadow-sm">No certificate records are available yet for this account.</div><?php else: ?><div class="space-y-3"><?php foreach ($certificates as $certificate): ?><div class="flex items-center justify-between rounded-xl border border-gray-100 bg-white p-4 shadow-sm"><div><p class="font-bold text-gray-900"><?= esc($certificate['certificate_type_name'] ?? 'Health Certificate') ?></p><p class="text-xs text-gray-500">Issued <?= esc($certificate['issue_date']) ?> · <?= esc($certificate['certificate_number'] ?? 'Pending number') ?></p></div><span class="rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700"><?= esc($certificate['validity_status'] ?? 'Issued') ?></span></div><?php endforeach; ?></div><?php endif; ?><div class="rounded-xl border border-gray-200 bg-gray-50 p-4"><p class="mb-2 text-sm font-bold text-gray-700">Request a Certificate</p><div class="grid grid-cols-2 gap-2 text-xs"><?php foreach (['Medical Certificate (₱50)','Health Certificate (₱100)','Barangay Health Cert (₱100)','Certificate of Live Birth (FREE)'] as $certificateType): ?><button type="button" class="rounded-lg border border-gray-200 bg-white p-2.5 text-left font-semibold text-gray-700 hover:border-green-400 hover:bg-green-50"><?= esc($certificateType) ?></button><?php endforeach; ?></div></div></section>
 
-                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                    <div class="flex items-start gap-3">
-                        <div class="w-5 h-5 text-amber-600 mt-0.5">⚠</div>
-                        <div>
-                            <p class="font-bold text-amber-800 text-sm">Health Reminders</p>
-                            <ul class="mt-1 space-y-1 text-sm text-amber-700">
-                                <li>• Hypertension follow-up due: <strong>July 10, 2026</strong></li>
-                                <li>• Annual influenza vaccine due: <strong>October 2026</strong></li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
+    <section data-tab-panel="events" class="hidden space-y-4 sm:space-y-5"><h2 class="text-base font-bold text-gray-900 sm:text-xl">▣ RHU Events &amp; Health Programs</h2><div class="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">ⓘ<p>All events are <strong>FREE</strong> for registered residents of Nasugbu. Bring a valid ID and your PhilHealth card.</p></div><div class="space-y-3"><?php foreach ($events as [$date, $title, $detail, $color]): ?><article class="flex items-start gap-4 rounded-xl border p-4 <?= $eventClasses[$color] ?>"><span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full <?= $dotClasses[$color] ?>"></span><div class="flex-1"><div class="flex flex-wrap items-center gap-2"><span class="rounded border border-gray-200 bg-white px-2 py-0.5 font-mono text-xs text-gray-500"><?= esc($date) ?></span><span class="text-sm font-bold text-gray-900"><?= esc($title) ?></span></div><p class="mt-1 text-xs text-gray-600"><?= esc($detail) ?></p></div><button type="button" class="text-xs font-semibold text-gray-500">→</button></article><?php endforeach; ?></div><div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5"><h3 class="mb-3 font-bold text-gray-900">Standing Programs (Monthly)</h3><div class="space-y-2 text-sm"><?php foreach ([['OPD Consultations','Mon–Fri, 8AM–5PM','RHU Main'],['Pre-natal Check-up','Mon & Wed, 8AM–12NN','RHU Lying-in'],['Family Planning','Every Tuesday, 8AM–12NN','RHU Main'],['TB-DOTS Drug Collection','Daily, 8AM–5PM','RHU DOTS Corner'],['Nutrition Counseling','Every Thursday','RHU Nutrition Unit'],['Child Immunization','Wed & Fri, 8AM–12NN','RHU EPI Room'],['Senior Citizen Clinic','1st Monday/month','RHU Main']] as [$program, $schedule, $location]): ?><div class="flex gap-3 border-b border-gray-50 py-2 last:border-0"><span class="mt-1.5 h-2 w-2 rounded-full bg-emerald-500"></span><div><p class="font-semibold text-gray-800"><?= esc($program) ?></p><p class="text-xs text-gray-500"><?= esc($schedule) ?> · <?= esc($location) ?></p></div></div><?php endforeach; ?></div></div></section>
 
-                <div>
-                    <h3 class="font-bold text-gray-900 mb-3">Quick Access</h3>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        <?php $quick = [ ['My Consultations','/resident/consultations'], ['Immunization Card','/resident/vaccination'], ['My Certificates','/resident/certificates'], ['Health Events','/events'], ['Contact RHU','/contact'], ['Health Tips','/'] ]; foreach($quick as $q): ?>
-                            <a href="<?php echo $base . $q[1]; ?>" class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-all text-left flex items-center gap-3">
-                                <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 text-white">•</div>
-                                <span class="text-sm font-semibold text-gray-700"><?php echo esc($q[0]); ?></span>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
+    <section data-tab-panel="contact" class="hidden space-y-4 sm:space-y-5"><h2 class="text-base font-bold text-gray-900 sm:text-xl">☎ Contact the RHU</h2><div class="space-y-3 rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:space-y-4"><h3 class="font-bold text-gray-900">Nasugbu Rural Health Unit I</h3><?php foreach ([['⌖','Address','Poblacion, Nasugbu, Batangas'],['☎','Contact','(043) 416-1234'],['◷','Hours','Mon–Fri: 8:00 AM – 5:00 PM'],['♙','Municipal Health Officer','Dr. Rosalinda V. Castillo']] as [$icon, $label, $value]): ?><div class="flex gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600"><?= esc($icon) ?></span><div><p class="text-xs font-semibold uppercase tracking-wide text-gray-500"><?= esc($label) ?></p><p class="mt-0.5 text-sm font-medium text-gray-800"><?= esc($value) ?></p></div></div><?php endforeach; ?></div><div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"><h3 class="mb-3 font-bold text-gray-900">Services Available</h3><div class="grid grid-cols-2 gap-2"><?php foreach (['OPD Consultations','Maternal & Child Health','Family Planning','TB-DOTS Program','Immunization (EPI)','Nutrition Assessment','Health Certificates','Sanitation Inspection','Disease Surveillance','Dental Services','Blood Pressure Monitoring','Blood Glucose Testing'] as $service): ?><div class="flex items-center gap-2 rounded-lg bg-gray-50 p-2 text-xs text-gray-700"><span class="text-emerald-500">✓</span><?= esc($service) ?></div><?php endforeach; ?></div></div><div class="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4"><span class="text-red-600">⚠</span><div><p class="text-sm font-bold text-red-800">Emergency / After Hours</p><p class="mt-1 text-sm text-red-700">For medical emergencies, call <strong>911</strong> or proceed to the nearest hospital emergency room.</p><p class="mt-1 text-sm text-red-700">Nasugbu District Hospital ER: <strong>(043) 416-7777</strong></p></div></div><div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"><h3 class="mb-3 font-bold text-gray-900">Send a Message</h3><div class="space-y-3"><select class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"><option>General Inquiry</option><option>Appointment Request</option><option>Certificate Request</option><option>Health Concern</option><option>Feedback / Complaint</option></select><textarea rows="4" class="w-full resize-none rounded-lg border border-gray-300 px-3 py-2.5 text-sm" placeholder="Type your message here..."></textarea><button type="button" class="w-full rounded-lg bg-teal-600 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">Send Message</button></div></div></section>
+  </main>
 
-                <div class="bg-white rounded-xl p-4 sm:p-5 shadow-sm border border-gray-100">
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="font-bold text-gray-900">Last Visit</h3>
-                        <a href="<?php echo $base ?>/resident/consultations" class="text-xs text-emerald-600 hover:underline">View all →</a>
-                    </div>
-                    <div class="bg-gray-50 rounded-lg p-4">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <p class="font-bold text-gray-900"><?php echo esc($lastConsultation['diagnosis'] ?? 'No consultations yet'); ?></p>
-                                <p class="text-sm text-gray-500 mt-1"><?php echo esc($lastConsultation['physician_id'] ?? 'No physician assigned'); ?></p>
-                                <div class="flex flex-wrap gap-1 mt-2">
-                                    <?php if (!empty($lastConsultation['medications_prescribed'])) {
-                                            $meds = preg_split('/,\s*/', $lastConsultation['medications_prescribed']);
-                                            foreach($meds as $m) echo '<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">' . esc($m) . '</span>';
-                                    } ?>
-                                </div>
-                            </div>
-                            <span class="text-xs text-gray-400 font-mono whitespace-nowrap ml-3"><?php echo esc($lastConsultation['consultation_date'] ?? '—'); ?></span>
-                        </div>
-                    </div>
-                </div>
-
-                <div>
-                    <h3 class="font-bold text-gray-900 mb-3">Health Tips</h3>
-                    <div class="space-y-3">
-                        <div class="rounded-xl p-4 flex items-start gap-3 text-red-700 bg-red-50">❤ <p class="text-sm">Monitor your blood pressure regularly. Hypertension has no symptoms but can lead to stroke.</p></div>
-                        <div class="rounded-xl p-4 flex items-start gap-3 text-blue-700 bg-blue-50">⚕ <p class="text-sm">At least 150 minutes of moderate physical activity per week reduces chronic disease risk by 30%.</p></div>
-                        <div class="rounded-xl p-4 flex items-start gap-3 text-indigo-700 bg-indigo-50">🛡 <p class="text-sm">Stay up-to-date with your vaccinations. Annual flu vaccine is recommended for adults 18+.</p></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <script>
-        // Simple tab switching (desktop buttons)
-        document.querySelectorAll('[data-tab]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const id = btn.getAttribute('data-tab');
-                document.querySelectorAll('[id^="tab-"]') .forEach(s => s.style.display = 'none');
-                const el = document.getElementById('tab-' + id);
-                if (el) el.style.display = '';
-            });
-        });
-    </script>
+  <nav class="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white sm:hidden"><div class="flex"><?php foreach ($tabs as $id => [$label, $icon]): ?><button type="button" data-tab-button="<?= esc($id) ?>" class="flex flex-1 flex-col items-center gap-0.5 py-2 text-gray-400"><span class="text-base"><?= esc($icon) ?></span><span class="w-full truncate px-0.5 text-center text-[10px] font-semibold"><?= esc($label) ?></span></button><?php endforeach; ?></div></nav>
+  <script>
+    (() => {
+      const buttons = document.querySelectorAll('[data-tab-button]');
+      const panels = document.querySelectorAll('[data-tab-panel]');
+      const setTab = (tab) => { panels.forEach(panel => panel.classList.toggle('hidden', panel.dataset.tabPanel !== tab)); buttons.forEach(button => { const active = button.dataset.tabButton === tab; button.classList.toggle('bg-white', active && !button.closest('nav.sm\\:hidden')); button.classList.toggle('text-emerald-700', active); button.classList.toggle('text-emerald-100', !active && !button.closest('nav.sm\\:hidden')); button.classList.toggle('text-emerald-600', active && !!button.closest('nav.sm\\:hidden')); button.classList.toggle('text-gray-400', !active && !!button.closest('nav.sm\\:hidden')); }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      buttons.forEach(button => button.addEventListener('click', () => setTab(button.dataset.tabButton)));
+      document.querySelectorAll('[data-tab-link]').forEach(button => button.addEventListener('click', () => setTab(button.dataset.tabLink)));
+      setTab('home');
+      const notificationButton = document.querySelector('[data-notifications]'); const notificationPanel = document.querySelector('[data-notification-panel]');
+      notificationButton.addEventListener('click', () => notificationPanel.classList.toggle('hidden'));
+      document.querySelector('[data-close-notifications]').addEventListener('click', () => notificationPanel.classList.add('hidden'));
+    })();
+  </script>
 </body>
 </html>

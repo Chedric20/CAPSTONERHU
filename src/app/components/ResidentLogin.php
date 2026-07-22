@@ -34,16 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 exit;
                             }
                         $error = 'Invalid email or password.';
-                } else {
-                        // fallback: check session-stored registration
-                        $reg = $_SESSION['resident_registration'] ?? null;
-                        if ($reg && strtolower($reg['email']) === strtolower($email) && $password === ($reg['password'] ?? '')) {
-                                $_SESSION['user'] = ['email' => $reg['email'], 'first_name' => $reg['first_name'], 'last_name' => $reg['last_name']];
-                                header('Location: ' . ($base ?? '/CAPSTONERHU') . '/resident/dashboard');
-                                exit;
-                        }
-                        $error = 'Invalid credentials (development fallback).';
-                }
+                } else $error = 'The database is unavailable. Please try again later.';
         }
 }
 ?>
@@ -86,6 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </form>
                 <p class="text-center text-sm text-gray-500 mt-4">Don't have an account? <a href="<?= $base ?? '/CAPSTONERHU' ?>/resident/register" class="text-emerald-600">Create one</a></p>
+                <div class="mt-5 space-y-2 text-center">
+                    <div class="flex flex-wrap items-center justify-center gap-3 text-sm">
+                        <a href="<?= $base ?? '/CAPSTONERHU' ?>/rhu/login" class="font-semibold text-gray-600 hover:text-blue-600">RHU Staff</a>
+                        <span class="text-gray-300">|</span>
+                        <a href="<?= $base ?? '/CAPSTONERHU' ?>/rhu/admin/login" class="font-semibold text-gray-600 hover:text-purple-600">RHU Admin</a>
+                        <span class="text-gray-300">|</span>
+                        <a href="<?= $base ?? '/CAPSTONERHU' ?>/bhw/login" class="font-semibold text-gray-600 hover:text-green-600">BHW</a>
+                    </div>
+                    <a href="<?= $base ?? '/CAPSTONERHU' ?>/" class="inline-block text-sm text-gray-500 hover:text-gray-700">← Back to Home</a>
+                </div>
             </div>
         </div>
     </div>
