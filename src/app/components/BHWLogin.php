@@ -1,31 +1,46 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/portal.php';
 
-// BHWLogin Handler
 $showPassword = isset($_POST['toggle_password_bhw']) ? ($_SESSION['bhw_show_password'] = !($_SESSION['bhw_show_password'] ?? false)) : ($_SESSION['bhw_show_password'] ?? false);
-$email = isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '';
-$password = isset($_POST['password']) ? htmlspecialchars($_POST['password']) : '';
-$barangay = isset($_POST['barangay']) ? htmlspecialchars($_POST['barangay']) : '';
-$certNumber = isset($_POST['certNumber']) ? htmlspecialchars($_POST['certNumber']) : '';
-$captchaVerified = isset($_POST['captcha']) ? true : false;
+$email = trim($_POST['email'] ?? '');
+$password = $_POST['password'] ?? '';
+$barangay = trim($_POST['barangay'] ?? '');
+$certNumber = trim($_POST['certNumber'] ?? '');
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_bhw'])) {
-    if (!$captchaVerified) {
-        $error = 'Please complete the reCAPTCHA verification';
-    } else if (empty($barangay) || empty($certNumber) || empty($email) || empty($password)) {
+    if (empty($barangay) || empty($certNumber) || empty($email) || empty($password)) {
         $error = 'Please fill in all required fields';
+    } elseif (empty($pdo)) {
+        $error = 'The database is unavailable. Please try again later.';
     } else {
-        $_SESSION['bhw_logged_in'] = true;
-        $_SESSION['bhw_barangay'] = $barangay;
-        $_SESSION['bhw_email'] = $email;
-        header('Location: /bhw/dashboard');
-        exit;
+        try {
+            $statement = $pdo->prepare(
+                'SELECT u.id AS user_id, u.email, u.password_hash, u.first_name, u.last_name, s.id AS staff_id, b.id AS bhw_id, b.barangay
+                 FROM users u
+                 INNER JOIN staff s ON s.user_id = u.id AND s.staff_type = "BHW" AND s.is_active = 1
+                 INNER JOIN bhw b ON b.staff_id = s.id
+                 WHERE u.email = :email AND u.is_active = 1 AND b.barangay = :barangay AND s.license_number = :certificate
+                 LIMIT 1'
+            );
+            $statement->execute(['email' => $email, 'barangay' => $barangay, 'certificate' => $certNumber]);
+            $bhw = $statement->fetch();
+            if (!$bhw || !password_verify($password, $bhw['password_hash'])) $error = 'Invalid BHW credentials, barangay, or certificate number.';
+            if ($bhw && !$error) {
+                $_SESSION['bhw_user'] = ['id' => (int)$bhw['user_id'], 'staff_id' => (int)$bhw['staff_id'], 'bhw_id' => (int)$bhw['bhw_id'], 'email' => $bhw['email'], 'barangay' => $bhw['barangay'], 'name' => trim($bhw['first_name'] . ' ' . $bhw['last_name'])];
+                portalAudit($pdo, (int)$bhw['user_id'], 'BHW login', 'staff', (int)$bhw['staff_id']);
+                header('Location: ' . ($base ?? '/CAPSTONERHU') . '/bhw/dashboard');
+                exit;
+            }
+        } catch (PDOException $exception) {
+            error_log('BHW login: ' . $exception->getMessage());
+            $error = 'Unable to sign in right now. Please try again later.';
+        }
     }
 }
 
-// Sample barangays data
-$barangays = ['Abangan', 'Ammunition', 'Bas', 'Buwas', 'Calamagui', 'Caloocan', 'Canatuan', 'Caybiga', 'Dalahican', 'Gapo', 'Lagnas', 'Libo', 'Mabini', 'Marcos', 'Munting Pulot', 'Palya', 'Paningkilan', 'Paysawan', 'Pulong Tamo', 'San Antonio', 'San Miguel', 'Santa Cruz', 'Sigua', 'Talipsip', 'Tanguilan', 'Tibao', 'Wawa'];
+$barangays = !empty($pdo) ? $pdo->query('SELECT name FROM barangays ORDER BY name')->fetchAll(PDO::FETCH_COLUMN) : [];
 
 define('RECAPTCHA_SITE_KEY', 'YOUR_RECAPTCHA_SITE_KEY');
 ?>

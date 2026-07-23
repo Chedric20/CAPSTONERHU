@@ -4,22 +4,18 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 
 // Handle form submission
 $showPassword = isset($_POST['toggle_password']) ? ($_SESSION['admin_show_password'] = !($_SESSION['admin_show_password'] ?? false)) : ($_SESSION['admin_show_password'] ?? false);
-$email = isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '';
-$password = isset($_POST['password']) ? htmlspecialchars($_POST['password']) : '';
-$captchaVerified = isset($_POST['captcha']) ? true : false;
+$email = trim($_POST['email'] ?? '');
+$password = $_POST['password'] ?? '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
-    if (!$captchaVerified) {
-        $error = 'Please complete the reCAPTCHA verification';
-    } else {
         // Attempt real login using users table if DB available
         if (isset($pdo) && $pdo) {
             try {
                 $stmt = $pdo->prepare('SELECT u.id, u.email, u.password_hash, u.first_name, u.last_name, r.name AS role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.email = :email LIMIT 1');
                 $stmt->execute(['email' => $email]);
                 $user = $stmt->fetch();
-                if ($user && !empty($user['password_hash']) && password_verify($_POST['password'], $user['password_hash']) && ($user['role_name'] === 'admin')) {
+                if ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash']) && in_array(strtolower($user['role_name'] ?? ''), ['admin', 'rhu_admin', 'super_admin'], true)) {
                     $_SESSION['admin_logged_in'] = true;
                     $_SESSION['admin_email'] = $user['email'];
                     $_SESSION['admin_id'] = $user['id'];
@@ -31,14 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
                 error_log('AdminLogin DB: ' . $e->getMessage());
                 $error = 'Login service unavailable.';
             }
-        } else {
-            // fallback to mock login
-            $_SESSION['admin_logged_in'] = true;
-            $_SESSION['admin_email'] = $email;
-            header('Location: /CAPSTONERHU/src/app/components/AdminDashboard.php');
-            exit;
-        }
-    }
+        } else $error = 'The database is unavailable. Please try again later.';
 }
 
 // Constants
