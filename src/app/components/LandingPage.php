@@ -1,5 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/portal.php';
 
 function e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 }
@@ -19,10 +20,25 @@ $officials = [['Hon. Antonio Jose A. Barcelon','Municipal Mayor','Office of the 
 
 $staff = [['Dr. Maria C. Santos','Municipal Health Officer','Public Health','Plantilla','Active'],['Dr. Joseph T. Ramos','Rural Health Physician','General Practice','Plantilla','Active'],['Midwife Rosario Peralta','Rural Midwife','Midwifery/OB','Plantilla','Active'],['RN Clara Mendez','Public Health Nurse I','Public Health Nursing','Plantilla','Active'],['RN Jose Figueroa','Public Health Nurse II','Epidemiology','Contractual','Pending'],['Ramon Villareal','Sanitary Inspector','Environmental Health','Plantilla','N/A']];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'contact') { $_SESSION['landing_messages'][] = ['name'=>trim($_POST['name'] ?? ''),'contact'=>trim($_POST['contact'] ?? ''),'subject'=>$_POST['subject'] ?? 'General Inquiry','message'=>trim($_POST['message'] ?? ''),'at'=>date('c')];
-$_SESSION['landing_flash'] = 'Thank you. Your message has been sent to the RHU.';
-header('Location: ?tab=contact');
-exit;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'contact') {
+    $name = trim($_POST['name'] ?? '');
+    $contact = trim($_POST['contact'] ?? '');
+    $subject = trim($_POST['subject'] ?? 'General Inquiry');
+    $message = trim($_POST['message'] ?? '');
+    if (!$name || !$message || empty($pdo)) {
+        $_SESSION['landing_flash'] = 'Unable to send your message. Please complete all required fields and try again.';
+    } else {
+        try {
+            $statement = $pdo->prepare('INSERT INTO contact_messages (name, contact_number, subject, message) VALUES (:name, :contact_number, :subject, :message)');
+            $statement->execute(['name' => $name, 'contact_number' => $contact ?: null, 'subject' => $subject, 'message' => $message]);
+            $_SESSION['landing_flash'] = 'Thank you. Your message has been sent to the RHU.';
+        } catch (PDOException $exception) {
+            error_log('Landing contact message: ' . $exception->getMessage());
+            $_SESSION['landing_flash'] = 'Unable to send your message. Please try again later.';
+        }
+    }
+    header('Location: ?tab=contact');
+    exit;
 }
 $flash = $_SESSION['landing_flash'] ?? '';
 unset($_SESSION['landing_flash']);

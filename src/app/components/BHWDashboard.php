@@ -1,5 +1,7 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/portal.php';
+if (empty($_SESSION['bhw_user']['bhw_id'])) { header('Location: ' . ($base ?? '/CAPSTONERHU') . '/bhw/login'); exit; }
 
 function esc($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function dashboardUrl(string $tab = 'overview', array $extra = []): string {
@@ -34,18 +36,36 @@ $activities = [
 ];
 $bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
+if (empty($pdo)) { http_response_code(503); exit('Database unavailable.'); }
+$bhwId = (int)$_SESSION['bhw_user']['bhw_id'];
+$profile = $pdo->prepare('SELECT b.id, b.barangay, b.coverage_population, s.license_number, u.first_name, u.last_name FROM bhw b INNER JOIN staff s ON s.id = b.staff_id INNER JOIN users u ON u.id = s.user_id WHERE b.id = :id LIMIT 1');
+$profile->execute(['id' => $bhwId]);
+$profile = $profile->fetch();
+if (!$profile) { session_unset(); header('Location: ' . ($base ?? '/CAPSTONERHU') . '/bhw/login'); exit; }
+$bhw = ['name' => trim($profile['first_name'] . ' ' . $profile['last_name']), 'barangay' => $profile['barangay'], 'certificationNumber' => $profile['license_number'], 'assignedHouseholds' => $profile['coverage_population'] ?: 0, 'donorsReferred' => 0];
+$referrals = $pdo->prepare('SELECT id, full_name, blood_type, age, gender, contact_number, status, created_at FROM donor_referrals WHERE bhw_id = :bhw_id ORDER BY id DESC');
+$referrals->execute(['bhw_id' => $bhwId]);
+$donors = array_map(fn($row) => ['id' => $row['id'], 'name' => $row['full_name'], 'bloodType' => $row['blood_type'], 'age' => $row['age'], 'gender' => $row['gender'], 'contactNumber' => $row['contact_number'], 'donationHistory' => 0, 'cluster' => 'New', 'availability' => $row['status'] === 'Approved', 'verified' => $row['status'] === 'Approved', 'nextEligibleDate' => null], $referrals->fetchAll());
+$bhw['donorsReferred'] = count($donors);
+$driveStatement = $pdo->prepare('SELECT * FROM blood_drives WHERE barangay = :barangay OR barangay IS NULL ORDER BY scheduled_date DESC');
+$driveStatement->execute(['barangay' => $bhw['barangay']]);
+$drives = array_map(fn($row) => ['id' => $row['id'], 'title' => $row['title'], 'scheduledDate' => $row['scheduled_date'], 'startTime' => '', 'endTime' => '', 'venue' => $row['venue'], 'targetDonors' => $row['target_donors'], 'actualDonors' => $row['actual_donors'], 'status' => strtolower($row['status']), 'notes' => $row['notes'], 'bloodTypesNeeded' => array_filter(explode(',', (string)$row['blood_types_needed']))], $driveStatement->fetchAll());
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form = $_POST['form'] ?? '';
     if ($form === 'donor') {
         $newDonor = ['id' => 'D-NEW-' . time(), 'name' => trim($_POST['name'] ?? ''), 'bloodType' => $_POST['bloodType'] ?? '', 'age' => (int) ($_POST['age'] ?? 0), 'gender' => $_POST['gender'] ?? 'Male', 'contactNumber' => trim($_POST['contactNumber'] ?? ''), 'donationHistory' => 0, 'cluster' => 'New', 'availability' => false, 'verified' => false, 'nextEligibleDate' => null];
         if ($newDonor['name'] !== '' && $newDonor['age'] >= 17 && $newDonor['contactNumber'] !== '') {
-            $_SESSION['bhw_referred_donors'][] = $newDonor;
+            $statement = $pdo->prepare('INSERT INTO donor_referrals (bhw_id, full_name, blood_type, age, gender, weight_kg, contact_number, address, occupation, philhealth_id) VALUES (:bhw_id, :name, :blood_type, :age, :gender, :weight, :contact, :address, :occupation, :philhealth_id)');
+            $statement->execute(['bhw_id' => $bhwId, 'name' => $newDonor['name'], 'blood_type' => $newDonor['bloodType'] ?: null, 'age' => $newDonor['age'], 'gender' => $newDonor['gender'], 'weight' => $_POST['weight'] ?: null, 'contact' => $newDonor['contactNumber'], 'address' => trim($_POST['address'] ?? ''), 'occupation' => trim($_POST['occupation'] ?? '') ?: null, 'philhealth_id' => trim($_POST['philhealthId'] ?? '') ?: null]);
             $_SESSION['bhw_flash'] = 'Donor referred to RHU successfully. They will be contacted for screening.';
         }
         header('Location: ' . dashboardUrl('donors')); exit;
     }
     if ($form === 'report') {
-        $_SESSION['bhw_blood_need_reports'][] = ['patientName' => trim($_POST['patientName'] ?? ''), 'bloodType' => $_POST['bloodType'] ?? '', 'urgency' => $_POST['urgency'] ?? 'urgent', 'description' => trim($_POST['description'] ?? ''), 'submittedAt' => date('c')];
+        $urgency = ucfirst(strtolower($_POST['urgency'] ?? 'urgent'));
+        $statement = $pdo->prepare('INSERT INTO blood_requests (requesting_facility, blood_type, quantity_needed, urgency_level, requested_date, patient_name, patient_condition, request_status) VALUES (:facility, :blood_type, 1, :urgency, CURDATE(), :patient, :description, "Pending")');
+        $statement->execute(['facility' => 'BHW - ' . $bhw['barangay'], 'blood_type' => $_POST['bloodType'] ?? '', 'urgency' => $urgency, 'patient' => trim($_POST['patientName'] ?? ''), 'description' => trim($_POST['description'] ?? '')]);
         $_SESSION['bhw_flash'] = 'Blood need reported to RHU. Staff will respond shortly.';
         header('Location: ' . dashboardUrl('report')); exit;
     }

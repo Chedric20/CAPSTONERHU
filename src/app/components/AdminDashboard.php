@@ -69,7 +69,7 @@ $stats = [
 ];
 
 // Attempt to load real data from DB if available
-@include_once __DIR__ . '/db.php';
+@include_once __DIR__ . '/portal.php';
 if (isset($pdo) && $pdo) {
     try {
         // totals
@@ -124,15 +124,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $returnPanel = $_POST['return_panel'] ?? '';
 
     if ($action === 'verify_user') {
+        $userId = (int)($_POST['user_id'] ?? 0);
+        if (empty($pdo) || !$userId) {
+            $_SESSION['AdminDashboard_flash'] = ['type' => 'error', 'message' => 'Unable to verify this user.'];
+        } else {
+            $statement = $pdo->prepare('UPDATE users SET is_active = 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
+            $statement->execute(['id' => $userId]);
+            portalAudit($pdo, (int)($_SESSION['admin_id'] ?? 0) ?: null, 'Approved user verification', 'users', $userId);
         $_SESSION['AdminDashboard_flash'] = [
             'type' => 'success',
             'message' => ($_POST['user_name'] ?? 'User') . ' verified successfully. User can now access the full platform.',
         ];
+        }
         header('Location: ?panel=' . rawurlencode($returnPanel ?: 'verification'));
         exit;
     }
 
     if ($action === 'reject_user') {
+        $userId = (int)($_POST['user_id'] ?? 0);
+        if (!empty($pdo) && $userId) {
+            $statement = $pdo->prepare('UPDATE users SET is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE id = :id');
+            $statement->execute(['id' => $userId]);
+            portalAudit($pdo, (int)($_SESSION['admin_id'] ?? 0) ?: null, 'Rejected user verification', 'users', $userId);
+        }
         $_SESSION['AdminDashboard_flash'] = [
             'type' => 'error',
             'message' => ($_POST['user_name'] ?? 'User') . ' verification rejected. User has been notified.',

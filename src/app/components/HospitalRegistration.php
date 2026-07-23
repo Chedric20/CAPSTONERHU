@@ -1,20 +1,25 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/portal.php';
 function e($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $_SESSION['hospital_registration'] = [
-        'hospitalName' => trim($_POST['hospitalName'] ?? ''),
-        'licenseNumber' => trim($_POST['licenseNumber'] ?? ''),
-        'contactPerson' => trim($_POST['contactPerson'] ?? ''),
-        'email' => trim($_POST['email'] ?? ''),
-        'phone' => trim($_POST['phone'] ?? ''),
-        'address' => trim($_POST['address'] ?? ''),
-        'city' => trim($_POST['city'] ?? ''),
-        'emergencyLine' => trim($_POST['emergencyLine'] ?? ''),
-        'submittedAt' => date('c'),
-    ];
-    $_SESSION['hospital_registration_flash'] = 'Your registration has been submitted for verification.';
+    $data = ['name' => trim($_POST['hospitalName'] ?? ''), 'license' => trim($_POST['licenseNumber'] ?? ''), 'contact_person' => trim($_POST['contactPerson'] ?? ''), 'email' => trim($_POST['email'] ?? ''), 'phone' => trim($_POST['phone'] ?? ''), 'address' => trim($_POST['address'] ?? ''), 'city' => trim($_POST['city'] ?? ''), 'emergency' => trim($_POST['emergencyLine'] ?? '')];
+    if (!$data['name'] || !$data['license'] || !$data['contact_person'] || !$data['email'] || !$data['phone'] || !$data['address'] || !$data['city'] || empty($pdo)) {
+        $_SESSION['hospital_registration_flash'] = 'Unable to submit registration. Please complete all required fields.';
+    } else try {
+        $pdo->beginTransaction();
+        $bank = $pdo->prepare('INSERT INTO blood_banks (name, location, address, phone_number, email, manager_name) VALUES (:name, :location, :address, :phone, :email, :manager)');
+        $bank->execute(['name' => $data['name'], 'location' => $data['city'], 'address' => $data['address'], 'phone' => $data['phone'], 'email' => $data['email'], 'manager' => $data['contact_person']]);
+        $registration = $pdo->prepare('INSERT INTO facility_registrations (blood_bank_id, license_number, contact_person, emergency_line, city) VALUES (:blood_bank_id, :license_number, :contact_person, :emergency_line, :city)');
+        $registration->execute(['blood_bank_id' => (int)$pdo->lastInsertId(), 'license_number' => $data['license'], 'contact_person' => $data['contact_person'], 'emergency_line' => $data['emergency'] ?: null, 'city' => $data['city']]);
+        $pdo->commit();
+        $_SESSION['hospital_registration_flash'] = 'Your registration has been submitted for verification.';
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('Hospital registration: ' . $exception->getMessage());
+        $_SESSION['hospital_registration_flash'] = 'Unable to submit registration. The license number may already be registered.';
+    }
     header('Location: HospitalRegistration.php');
     exit;
 }

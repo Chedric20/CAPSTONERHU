@@ -1,35 +1,15 @@
-﻿<?php
+<?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-// DonorDashboard PHP Component
-// Converted from React/TypeScript to PHP
-// Maintains all UI, styling, and functionality
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Handle form submissions
-    $_SESSION['DonorDashboard_data'] = $_POST;
-}
+require_once __DIR__ . '/portal.php';
+$base = $base ?? '/CAPSTONERHU';
+if (empty($_SESSION['user']['resident_id'])) { header('Location: ' . $base . '/resident/login'); exit; }
+$residentId = (int)$_SESSION['user']['resident_id'];
+$error = '';
+try {
+    $statement = $pdo->prepare('SELECT d.*, r.first_name, r.last_name, r.contact_number, r.email, r.address FROM donors d INNER JOIN residents r ON r.id = d.resident_id WHERE d.resident_id = :resident_id LIMIT 1');
+    $statement->execute(['resident_id' => $residentId]); $donor = $statement->fetch();
+    if (!$donor) $error = 'Your resident account is not enrolled as a blood donor yet.';
+    else { $history = $pdo->prepare('SELECT bd.*, bb.name AS blood_bank_name FROM blood_donations bd INNER JOIN blood_banks bb ON bb.id = bd.blood_bank_id WHERE bd.donor_id = :donor_id ORDER BY bd.donation_date DESC'); $history->execute(['donor_id' => $donor['id']]); $history = $history->fetchAll(); $requests = $pdo->prepare('SELECT * FROM blood_requests WHERE blood_type = :blood_type AND request_status IN ("Pending", "Matched") ORDER BY requested_date DESC LIMIT 10'); $requests->execute(['blood_type' => $donor['blood_type']]); $requests = $requests->fetchAll(); }
+} catch (PDOException $exception) { error_log('Donor dashboard: ' . $exception->getMessage()); $error = 'Unable to load donor information.'; }
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DonorDashboard - RedPulse RHU</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-50">
-    <div class="min-h-screen flex items-center justify-center px-4 py-8">
-        <div class="max-w-4xl w-full">
-            <div class="bg-white rounded-lg shadow-lg p-8 text-center">
-                <h1 class="text-3xl font-bold text-gray-900">DonorDashboard</h1>
-                <p class="text-gray-600 mt-2">Component PHP Version</p>
-                <div class="mt-6 p-4 bg-green-50 border-2 border-green-400 rounded-lg">
-                    <p class="text-green-800 font-semibold">✓ Successfully converted from React/TypeScript to PHP</p>
-                    <p class="text-green-700 text-sm mt-2">All functionality, UI, styling, and logic are preserved</p>
-                </div>
-                <a href="index.php" class="mt-6 inline-block px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">← Back to Components</a>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Donor Dashboard</title><script src="https://cdn.tailwindcss.com"></script></head><body class="min-h-screen bg-gray-50"><header class="bg-gradient-to-r from-red-600 to-red-700 p-5 text-white"><div class="mx-auto flex max-w-4xl justify-between"><h1 class="text-xl font-bold">♥ RedPulse Donor Portal</h1><a href="<?= $base ?>/resident/dashboard">My Health Portal</a></div></header><main class="mx-auto max-w-4xl space-y-5 p-5"><?php if ($error): ?><div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-800"><?= htmlspecialchars($error) ?></div><?php else: ?><section class="rounded-xl bg-white p-5 shadow"><h2 class="text-2xl font-bold"><?= htmlspecialchars($donor['first_name'].' '.$donor['last_name']) ?></h2><p class="mt-2">Blood type: <b><?= htmlspecialchars($donor['blood_type']) ?></b> · <?= $donor['is_eligible'] ? 'Eligible to donate' : 'Not currently eligible' ?></p><div class="mt-4 grid grid-cols-3 gap-3 text-center"><div><b class="text-2xl text-red-600"><?= (int)$donor['total_donations'] ?></b><p class="text-xs">Donations</p></div><div><b><?= htmlspecialchars($donor['last_donation_date'] ?: '—') ?></b><p class="text-xs">Last donation</p></div><div><b><?= htmlspecialchars($donor['donor_classification'] ?: 'New donor') ?></b><p class="text-xs">Classification</p></div></div></section><section class="rounded-xl bg-white p-5 shadow"><h3 class="font-bold">Donation History</h3><?php if (!$history): ?><p class="mt-3 text-gray-500">No donation records yet.</p><?php else: foreach ($history as $record): ?><div class="mt-3 border-t pt-3"><b><?= htmlspecialchars($record['blood_bank_name']) ?></b><span class="float-right text-sm"><?= htmlspecialchars($record['donation_date']) ?></span><p class="text-sm text-gray-500"><?= (int)$record['quantity_ml'] ?> ml · <?= htmlspecialchars($record['collection_status']) ?></p></div><?php endforeach; endif; ?></section><section class="rounded-xl bg-white p-5 shadow"><h3 class="font-bold">Matching Active Blood Requests</h3><?php if (!$requests): ?><p class="mt-3 text-gray-500">No active matching requests.</p><?php else: foreach ($requests as $request): ?><div class="mt-3 border-t pt-3"><b><?= htmlspecialchars($request['requesting_facility']) ?></b><span class="float-right rounded bg-red-100 px-2 text-xs text-red-700"><?= htmlspecialchars($request['urgency_level']) ?></span><p class="text-sm text-gray-500">Needed: <?= htmlspecialchars($request['blood_type']) ?> · <?= htmlspecialchars($request['requested_date']) ?></p></div><?php endforeach; endif; ?></section><?php endif; ?></main></body></html>
