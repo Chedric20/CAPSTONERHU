@@ -114,7 +114,38 @@ if (!file_exists($phpFile) && $phpFile !== __FILE__) {
     </html>
     <?php
 } else if (file_exists($phpFile) && $phpFile !== __FILE__) {
-    // Load the specific component PHP file
+    // Load the component, then normalize legacy PHP filename links and root-relative
+    // links to the application's routed URLs. This keeps links working when a view
+    // is opened through /CAPSTONERHU/<route> instead of directly as a .php file.
+    ob_start();
     include $phpFile;
+    $page = ob_get_clean();
+    $routeScript = <<<'HTML'
+<script>
+(() => {
+  const base = '/CAPSTONERHU';
+  const routes = {
+    'LandingPage.php': '/', 'LoginSelection.php': '/login',
+    'RHULogin.php': '/rhu/login', 'RHUDashboard.php': '/rhu/dashboard',
+    'RHUAdminLogin.php': '/rhu/admin/login', 'RHUAdminDashboard.php': '/rhu/admin/dashboard',
+    'BHWLogin.php': '/bhw/login', 'BHWDashboard.php': '/bhw/dashboard',
+    'ResidentLogin.php': '/resident/login', 'ResidentDashboard.php': '/resident/dashboard',
+    'ResidentRegistration.php': '/ResidentRegistration.php',
+    'DonorDashboard.php': '/donor/dashboard', 'HospitalRegistration.php': '/hospital/register',
+    'AdminLogin.php': '/admin/login', 'AdminDashboard.php': '/admin/dashboard'
+  };
+  const normalize = (value) => {
+    if (!value || value.startsWith('#') || value.startsWith('mailto:') || value.startsWith('tel:') || value.startsWith('javascript:')) return value;
+    if (value.startsWith(base + '/') || value.startsWith(base + '?')) return value;
+    if (value.startsWith('/')) return base + value;
+    const [path, suffix = ''] = value.split(/(?=[?#])/);
+    return routes[path] ? base + routes[path] + suffix : value;
+  };
+  document.querySelectorAll('a[href]').forEach((link) => link.href = normalize(link.getAttribute('href')));
+  document.querySelectorAll('form[action]').forEach((form) => form.action = normalize(form.getAttribute('action')));
+})();
+</script>
+HTML;
+    echo str_ireplace('</body>', $routeScript . '</body>', $page);
 }
 ?>

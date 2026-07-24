@@ -588,3 +588,4 @@ function eventCards(array $events): void { foreach ($events as [$date,$title,$de
       </div>
     </body>
   </html>
+  
